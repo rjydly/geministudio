@@ -1,0 +1,2070 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>The Most Expensive Hyphen in History — Mariner 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#050a18;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:100%;height:100%;max-width:100vw;max-height:100vh;object-fit:contain;background:#050a18}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920" data-duration="44"></canvas>
+<script>
+(function(){
+const DURATION = 44;
+window.__SHORT_DURATION = DURATION;
+const canvas = document.getElementById('c');
+let ctx = canvas.getContext('2d');
+const bufCanvas = document.createElement('canvas');
+bufCanvas.width = 1080; bufCanvas.height = 1920;
+const bufCtx = bufCanvas.getContext('2d');
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+    const rr = Math.min(typeof r === 'number' ? r : (r && r[0] || 0), Math.abs(w)/2, Math.abs(h)/2);
+    this.moveTo(x + rr, y);
+    this.arcTo(x + w, y, x + w, y + h, rr);
+    this.arcTo(x + w, y + h, x, y + h, rr);
+    this.arcTo(x, y + h, x, y, rr);
+    this.arcTo(x, y, x + w, y, rr);
+    this.closePath();
+  };
+}
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('700 74px "Figtree"').catch(()=>{});
+}
+
+function rng(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+// --- MATH & EASING ---
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const rango = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const smooth = u => u * u * (3 - 2 * u);
+const easeOut3 = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+const easeIn3 = u => Math.pow(clamp(u, 0, 1), 3);
+const easeInOut3 = u => u < 0.5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3)/2;
+const easeOutBack = u => {
+  const c1 = 1.70158, c3 = c1 + 1;
+  const x = clamp(u, 0, 1) - 1;
+  return 1 + c3*x*x*x + c1*x*x;
+};
+function rebota(u){ return 1 + 2.8 * Math.pow(u - 1, 3) + 1.8 * Math.pow(u - 1, 2); }
+
+function shakeAt(t, tHit, dur, amp){
+  if (t < tHit || t > tHit + dur) return {x:0, y:0};
+  const u = (t - tHit) / dur;
+  const dec = Math.pow(1 - u, 1.8) * amp;
+  return {
+    x: Math.sin(u * 46) * dec,
+    y: Math.cos(u * 59) * dec * 0.85
+  };
+}
+function pulseFlash(t, tHit, dur, maxA){
+  if (t < tHit || t > tHit + dur) return 0;
+  const u = (t - tHit) / dur;
+  return u < 0.25 ? (u / 0.25) * maxA : (1 - (u - 0.25) / 0.75) * maxA;
+}
+function applyCam(c, scale, px, py, sh){
+  const sx = sh ? sh.x : 0, sy = sh ? sh.y : 0;
+  c.translate(540 + sx, 960 + sy);
+  c.scale(scale, scale);
+  c.translate(-px, -py);
+}
+
+// --- DETERMINISTIC PRECOMPUTED ARRAYS ---
+const rSeed = rng(19620722);
+const STARS = Array.from({length: 76}, () => ({
+  x: -240 + rSeed() * 1560,
+  y: -240 + rSeed() * 1450,
+  r: 1.5 + rSeed() * 3.0,
+  ph: rSeed() * Math.PI * 2,
+  sp: 1.5 + rSeed() * 3.5
+}));
+const DEBRIS = Array.from({length: 30}, (_, i) => {
+  const ang = (i / 30) * Math.PI * 2 + (rSeed() - 0.5) * 0.35;
+  return {
+    ang,
+    dist: 240 + rSeed() * 440,
+    sz: 12 + rSeed() * 24,
+    rot: rSeed() * 6.28,
+    spin: (rSeed() - 0.5) * 14,
+    col: i % 3 === 0 ? '#ffc94a' : (i % 3 === 1 ? '#e2e8f0' : '#ff5e4d')
+  };
+});
+const SMOKE_CLOUDS = Array.from({length: 26}, (_, i) => ({
+  ang: (i / 26) * Math.PI * 2,
+  ox: (rSeed() - 0.5) * 320,
+  oy: (rSeed() - 0.5) * 140,
+  r: 44 + rSeed() * 88,
+  sp: 0.7 + rSeed() * 0.8
+}));
+const DOLLAR_RAIN = Array.from({length: 22}, (_, i) => ({
+  x: -60 + rSeed() * 1200,
+  yStart: -200 - rSeed() * 520,
+  yEnd: 920 + rSeed() * 880,
+  w: 66 + rSeed() * 26,
+  rot0: (rSeed() - 0.5) * 1.4,
+  spin: (rSeed() - 0.5) * 3.5,
+  delay: (i % 7) * 0.08,
+  isCoin: i % 4 === 0
+}));
+const NOISE_WAVE = Array.from({length: 84}, (_, i) => {
+  const spike = (i % 5 === 0 ? 1 : -1) * (25 + rSeed() * 105);
+  return spike + Math.sin(i * 1.7) * 42;
+});
+const SPARKS = Array.from({length: 34}, () => ({
+  x: -160 + rSeed() * 1400,
+  y: 420 + rSeed() * 1200,
+  r: 2.5 + rSeed() * 4.5,
+  ph: rSeed() * 6.28,
+  sp: 2 + rSeed() * 3
+}));
+const SPEED_LINES = Array.from({length: 26}, () => ({
+  x: -120 + rSeed() * 1320,
+  y0: rSeed() * 2000,
+  len: 120 + rSeed() * 260,
+  w: 3 + rSeed() * 5,
+  a: 0.14 + rSeed() * 0.25
+}));
+
+// --- SUBTÍTULOS ESTILO CASA (FÁBRICA DE PORQUÉS) ---
+const WORDS_DATA = [
+  {w:"One", s:0.00, e:0.38},
+  {w:"missing", s:0.38, e:0.86},
+  {w:"line", s:0.86, e:1.36, highlight:true},
+  {w:"blew", s:1.36, e:1.82},
+  {w:"up", s:1.82, e:2.12},
+  {w:"a", s:2.12, e:2.22},
+  {w:"NASA", s:2.22, e:2.58, highlight:true},
+  {w:"rocket!", s:2.58, e:3.14},
+
+  {w:"It", s:3.56, e:3.62},
+  {w:"cost", s:3.62, e:3.78},
+  {w:"$18", s:3.78, e:4.20, highlight:true},
+  {w:"million.", s:4.20, e:4.88},
+
+  {w:"July,", s:5.64, e:6.04},
+  {w:"1962.", s:6.04, e:6.94, highlight:true},
+
+  {w:"Mariner", s:7.72, e:7.90},
+  {w:"One", s:7.90, e:8.16},
+  {w:"launched", s:8.16, e:8.56, highlight:true},
+  {w:"on", s:8.56, e:8.66},
+  {w:"America's", s:8.66, e:9.18},
+  {w:"first", s:9.18, e:9.42, highlight:true},
+  {w:"mission", s:9.42, e:9.78},
+  {w:"to", s:9.78, e:10.00},
+  {w:"Venus.", s:10.00, e:10.24, highlight:true},
+
+  {w:"Shortly", s:10.76, e:11.00},
+  {w:"after", s:11.00, e:11.22},
+  {w:"liftoff,", s:11.22, e:11.80, highlight:true},
+  {w:"its", s:11.88, e:12.08},
+  {w:"guidance", s:12.08, e:12.48},
+  {w:"signal", s:12.48, e:12.84, highlight:true},
+  {w:"dropped", s:12.84, e:13.32, highlight:true},
+  {w:"out.", s:13.32, e:13.52},
+
+  {w:"A", s:13.96, e:14.04},
+  {w:"backup", s:14.04, e:14.28, highlight:true},
+  {w:"program", s:14.28, e:14.68},
+  {w:"took", s:14.68, e:14.90},
+  {w:"over", s:14.90, e:15.20},
+  {w:"on", s:15.20, e:15.40},
+  {w:"Earth.", s:15.40, e:15.66, highlight:true},
+
+  {w:"Someone", s:16.18, e:16.66},
+  {w:"had", s:16.66, e:16.91},
+  {w:"hand-copied", s:16.91, e:17.76, highlight:true},
+  {w:"that", s:17.76, e:17.94},
+  {w:"equation", s:17.94, e:18.38, highlight:true},
+  {w:"from", s:18.38, e:18.68},
+  {w:"paper", s:18.68, e:19.00},
+  {w:"and", s:19.00, e:19.64},
+  {w:"left", s:19.64, e:19.91, highlight:true},
+  {w:"out", s:19.91, e:20.14},
+  {w:"one", s:20.14, e:20.64},
+  {w:"tiny", s:20.64, e:21.09},
+  {w:"bar", s:21.09, e:21.46, highlight:true},
+  {w:"above", s:21.46, e:21.89},
+  {w:"a", s:21.89, e:22.09},
+  {w:"letter.", s:22.09, e:22.34, highlight:true},
+
+  {w:"It", s:22.98, e:23.18},
+  {w:"was", s:23.18, e:23.30},
+  {w:"nicknamed", s:23.30, e:23.66},
+  {w:"the", s:23.66, e:23.86},
+  {w:"most", s:23.86, e:24.08},
+  {w:"expensive", s:24.08, e:24.68},
+  {w:"hyphen", s:24.68, e:25.12, highlight:true},
+  {w:"in", s:25.12, e:25.34},
+  {w:"history.", s:25.34, e:25.73, highlight:true},
+
+  {w:"That", s:26.32, e:26.45},
+  {w:"tiny", s:26.45, e:26.73},
+  {w:"bar", s:26.73, e:26.94, highlight:true},
+  {w:"smoothed", s:26.94, e:27.40},
+  {w:"out", s:27.40, e:27.58},
+  {w:"noisy", s:27.58, e:27.80},
+  {w:"radar", s:27.80, e:28.09, highlight:true},
+  {w:"data.", s:28.09, e:28.50},
+
+  {w:"Without", s:28.82, e:29.04},
+  {w:"it,", s:29.04, e:29.21},
+  {w:"the", s:29.34, e:29.41},
+  {w:"computer", s:29.41, e:29.73},
+  {w:"panicked.", s:29.73, e:30.30, highlight:true},
+
+  {w:"It", s:30.64, e:30.73},
+  {w:"misread", s:30.73, e:31.04, highlight:true},
+  {w:"tiny", s:31.04, e:31.52},
+  {w:"glitches", s:31.52, e:32.00, highlight:true},
+  {w:"and", s:32.00, e:32.20},
+  {w:"steered", s:32.20, e:32.50},
+  {w:"straight", s:32.50, e:32.84},
+  {w:"toward", s:32.84, e:33.25},
+  {w:"crowded", s:33.25, e:33.70},
+  {w:"Atlantic", s:33.70, e:34.09, highlight:true},
+  {w:"shipping", s:34.09, e:34.44},
+  {w:"lanes.", s:34.44, e:34.72, highlight:true},
+
+  {w:"Less", s:35.25, e:35.51},
+  {w:"than", s:35.51, e:35.67},
+  {w:"five", s:35.67, e:35.89, highlight:true},
+  {w:"minutes", s:35.89, e:36.09},
+  {w:"in,", s:36.09, e:36.39},
+  {w:"NASA", s:36.81, e:36.85, highlight:true},
+  {w:"hit", s:36.85, e:37.21},
+  {w:"self-destruct.", s:37.21, e:37.95, highlight:true},
+
+  {w:"They", s:38.29, e:38.75},
+  {w:"put", s:38.75, e:38.89},
+  {w:"that", s:38.89, e:39.05},
+  {w:"single", s:39.05, e:39.43},
+  {w:"line", s:39.43, e:39.69, highlight:true},
+  {w:"back", s:39.69, e:39.93},
+  {w:"in.", s:39.93, e:40.25},
+
+  {w:"Five", s:40.61, e:40.79, highlight:true},
+  {w:"weeks", s:40.79, e:40.97},
+  {w:"later,", s:40.97, e:41.31},
+  {w:"Mariner", s:41.53, e:41.77},
+  {w:"Two", s:41.77, e:41.95, highlight:true},
+  {w:"flew", s:41.95, e:42.19},
+  {w:"safely", s:42.19, e:42.63},
+  {w:"to", s:42.63, e:42.79},
+  {w:"Venus.", s:42.79, e:43.05, highlight:true}
+];
+
+const SUB_CASA = {
+  tam: 74,
+  font: "700 74px 'Figtree', sans-serif",
+  color: "#f3ead8",
+  dicho: "#8796a3",
+  contorno: "#14202b",
+  grosorContorno: 12,
+  colorPastilla: "#2a8fb0"
+};
+const ZONA_SUB = { izquierda: 140, ancho: 800, y: 360 };
+const ADELANTO = 0.06;
+
+function prepararSubtitulos(words, duracionTotal){
+  const crudos = [];
+  let actual = [];
+  let letras = 0;
+
+  for (let i = 0; i < words.length; i++){
+    const item = words[i];
+    const dice = (item.w || item.dice || '').trim();
+    if (!dice) continue;
+
+    const anteriorCorta = actual.length > 0 && /[.!?…]$/.test(actual[actual.length - 1].dice);
+    const limiteCaracteres = (letras + dice.length) > 22;
+    const limitePalabras = actual.length >= 4;
+
+    if (anteriorCorta || limitePalabras || limiteCaracteres){
+      if (actual.length) crudos.push({ palabras: actual });
+      actual = [];
+      letras = 0;
+    }
+
+    const resalta = !!(item.resalta || item.highlight || item.resaltada);
+    actual.push({
+      dice,
+      desde: item.s ?? item.desde,
+      hasta: item.e ?? item.hasta,
+      resalta
+    });
+    letras += dice.length + 1;
+  }
+  if (actual.length) crudos.push({ palabras: actual });
+
+  // Evitar palabra suelta al cierre de una frase sin mezclar frases
+  for (let i = 1; i < crudos.length; i++){
+    const prev = crudos[i - 1].palabras;
+    const curr = crudos[i].palabras;
+    const prevCierra = /[.!?…]$/.test(prev[prev.length - 1].dice);
+    if (!prevCierra && curr.length === 1 && prev.length >= 3){
+      const movida = prev[prev.length - 1];
+      if (movida.dice.length + 1 + curr[0].dice.length <= 22){
+        curr.unshift(prev.pop());
+      }
+    }
+  }
+
+  // Máximo 1 palabra destacada por bloque
+  const golpes = crudos.map(g => {
+    let tieneResaltada = false;
+    g.palabras.forEach(w => {
+      if (w.resalta){
+        if (tieneResaltada) w.resalta = false;
+        else tieneResaltada = true;
+      }
+    });
+    return { palabras: g.palabras };
+  });
+
+  golpes.forEach((g, i) => {
+    g.desde = Math.max(0, g.palabras[0].desde - ADELANTO);
+    const sig = golpes[i + 1];
+    g.hasta = sig
+      ? Math.min(sig.palabras[0].desde - ADELANTO, g.palabras[g.palabras.length - 1].hasta + 0.65)
+      : duracionTotal;
+  });
+  return golpes;
+}
+
+function colocarGolpe(c, g){
+  const fontReady = !!(document.fonts && document.fonts.check && document.fonts.check('700 74px "Figtree"'));
+  if (g.sitios && g._fontReady === fontReady) return g.sitios;
+  c.font = SUB_CASA.font;
+  const anchos = g.palabras.map(w => c.measureText(w.dice).width);
+  const hueco = SUB_CASA.tam * 0.28;
+  const total = anchos.reduce((acc, w, i) => acc + w + (i ? hueco : 0), 0);
+  let x = ZONA_SUB.izquierda + (ZONA_SUB.ancho - total) / 2;
+  g.sitios = g.palabras.map((w, i) => {
+    const pos = { x, w: anchos[i], y: ZONA_SUB.y };
+    x += anchos[i] + hueco;
+    return pos;
+  });
+  g._fontReady = fontReady;
+  return g.sitios;
+}
+
+function dibujarSubtitulos(c, t, listaGolpes){
+  const g = listaGolpes.find(x => t >= x.desde && t < x.hasta);
+  if (!g) return;
+  const sitios = colocarGolpe(c, g);
+
+  c.save();
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+
+  g.palabras.forEach((w, i) => {
+    const sale = w.desde - ADELANTO;
+    const u = rango(t, sale, sale + 0.14);
+    if (u <= 0) return;
+
+    const s = sitios[i];
+    const sig = g.palabras[i + 1];
+    const dicha = !w.resalta && sig && t >= sig.desde - ADELANTO;
+    const k = 0.74 + 0.26 * rebota(u);
+
+    if (w.resalta){
+      const uMarca = rango(t, sale + 0.03, sale + 0.22);
+      const kP = 0.7 + 0.3 * rebota(uMarca);
+      const pad = SUB_CASA.tam * 0.22, alto = SUB_CASA.tam * 1.1;
+      c.save();
+      c.translate(s.x + s.w / 2, s.y);
+      c.scale(kP, kP);
+      c.globalAlpha = Math.min(1, uMarca * 2);
+      c.fillStyle = SUB_CASA.colorPastilla;
+      c.beginPath();
+      c.roundRect(-s.w / 2 - pad, -alto / 2, s.w + pad * 2, alto, alto / 2);
+      c.fill();
+      c.restore();
+    }
+
+    c.save();
+    c.translate(s.x + s.w / 2, s.y + (1 - u) * 16);
+    c.scale(k, k);
+    c.globalAlpha = Math.min(1, u * 1.6);
+    c.font = SUB_CASA.font;
+
+    if (!w.resalta && SUB_CASA.contorno){
+      c.strokeStyle = SUB_CASA.contorno;
+      c.lineWidth = SUB_CASA.grosorContorno;
+      c.strokeText(w.dice, -s.w / 2, 0);
+    }
+    c.fillStyle = w.resalta ? "#ffffff" : (dicha ? SUB_CASA.dicho : SUB_CASA.color);
+    c.fillText(w.dice, -s.w / 2, 0);
+    c.restore();
+  });
+  c.restore();
+}
+
+const listaGolpes = prepararSubtitulos(WORDS_DATA, DURATION);
+
+// --- SHARED CARTOON DRAWING HELPERS (PARIS 1925 FLAT CARTOON STYLE) ---
+function fillSky(stops, oy){
+  const g = ctx.createLinearGradient(0, -320 + (oy||0), 0, 2220);
+  stops.forEach(s => g.addColorStop(s[0], s[1]));
+  ctx.fillStyle = g;
+  ctx.fillRect(-340, -340, 1760, 2600);
+}
+function drawRadialGlow(x, y, r, colInner, colOuter){
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, colInner);
+  g.addColorStop(1, colOuter);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+function drawStars(t, yLimit, alpha){
+  ctx.save();
+  for (let i = 0; i < STARS.length; i++){
+    const st = STARS[i];
+    if (st.y > yLimit) continue;
+    const tw = 0.45 + 0.55 * Math.sin(t * st.sp + st.ph);
+    ctx.globalAlpha = alpha * tw;
+    ctx.fillStyle = '#fff6df';
+    ctx.beginPath();
+    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawVenus(x, y, r, t){
+  ctx.save();
+  drawRadialGlow(x, y, r * 3.1, 'rgba(255,222,148,0.65)', 'rgba(255,175,110,0)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
+  const vg = ctx.createRadialGradient(x - r*0.35, y - r*0.35, r*0.1, x, y, r*1.1);
+  vg.addColorStop(0, '#fff7dc');
+  vg.addColorStop(0.55, '#ffd089');
+  vg.addColorStop(1, '#d97b59');
+  ctx.fillStyle = vg;
+  ctx.fillRect(x - r - 4, y - r - 4, r*2 + 8, r*2 + 8);
+  ctx.strokeStyle = 'rgba(255,248,225,0.28)';
+  ctx.lineWidth = r * 0.14;
+  ctx.lineCap = 'round';
+  const drift = Math.sin(t * 0.6) * r * 0.1;
+  ctx.beginPath();
+  ctx.moveTo(x - r, y - r*0.28);
+  ctx.quadraticCurveTo(x + drift, y - r*0.42, x + r, y - r*0.2);
+  ctx.moveTo(x - r, y + r*0.22);
+  ctx.quadraticCurveTo(x - drift, y + r*0.38, x + r, y + r*0.16);
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawAtlasRocket(x, y, ang, sc, flameAmt, glitchOn, t, isMariner2, wingOpen){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.scale(sc, sc);
+
+  // Exhaust flame
+  if (flameAmt > 0.02){
+    const flicker = 0.88 + 0.22 * Math.sin(t * 48) + 0.1 * Math.cos(t * 73);
+    const fLen = (150 + flameAmt * 210) * flicker;
+    drawRadialGlow(0, 180 + fLen * 0.25, 175 * flameAmt, 'rgba(255,190,85,0.65)', 'rgba(255,95,40,0)');
+    ctx.fillStyle = '#ff5a36';
+    ctx.beginPath();
+    ctx.moveTo(-34, 162);
+    ctx.quadraticCurveTo(-50, 162 + fLen * 0.55, 0, 162 + fLen);
+    ctx.quadraticCurveTo(50, 162 + fLen * 0.55, 34, 162);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffc94a';
+    ctx.beginPath();
+    ctx.moveTo(-22, 162);
+    ctx.quadraticCurveTo(-30, 162 + fLen * 0.42, 0, 162 + fLen * 0.72);
+    ctx.quadraticCurveTo(30, 162 + fLen * 0.42, 22, 162);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fff9df';
+    ctx.beginPath();
+    ctx.moveTo(-11, 162);
+    ctx.quadraticCurveTo(-13, 162 + fLen * 0.24, 0, 162 + fLen * 0.42);
+    ctx.quadraticCurveTo(13, 162 + fLen * 0.24, 11, 162);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  if (isMariner2){
+    // Deep space Mariner 2 probe with folding solar wings
+    const open = clamp(wingOpen || 0, 0, 1);
+    const wLen = lerp(18, 175, open);
+    const wAng = lerp(1.3, 0, open);
+    // Left & right solar wings
+    [-1, 1].forEach(dir => {
+      ctx.save();
+      ctx.translate(dir * 32, 16);
+      ctx.rotate(dir * wAng);
+      ctx.fillStyle = '#1b3668';
+      ctx.strokeStyle = '#ffc94a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(dir > 0 ? 0 : -wLen, -26, wLen, 52, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Gold cell grid lines
+      ctx.strokeStyle = 'rgba(255,215,110,0.45)';
+      ctx.lineWidth = 2;
+      for (let gx = 28; gx < wLen - 10; gx += 28){
+        ctx.beginPath();
+        ctx.moveTo(dir * gx, -24);
+        ctx.lineTo(dir * gx, 24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+    // Dish antenna below
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.ellipse(0, 82, 46, 18, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-20, 80); ctx.lineTo(0, 112); ctx.lineTo(20, 80);
+    ctx.stroke();
+    // Gold octagonal bus
+    ctx.fillStyle = '#f2b749';
+    ctx.beginPath();
+    ctx.roundRect(-36, -34, 72, 92, 14);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath();
+    ctx.roundRect(4, -34, 32, 92, [0,14,14,0]);
+    ctx.fill();
+    // Sensor mast & tip
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-7, -112, 14, 80);
+    ctx.fillStyle = '#2a8fb0';
+    ctx.beginPath();
+    ctx.arc(0, -118, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Atlas-Agena fins
+  ctx.fillStyle = '#d7283a';
+  ctx.beginPath();
+  ctx.moveTo(-36, 98); ctx.lineTo(-74, 158); ctx.lineTo(-34, 154); ctx.closePath();
+  ctx.moveTo(36, 98); ctx.lineTo(74, 158); ctx.lineTo(34, 154); ctx.closePath();
+  ctx.fill();
+  // Engine skirt
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.moveTo(-30, 145); ctx.lineTo(-42, 166); ctx.lineTo(42, 166); ctx.lineTo(30, 145); ctx.closePath();
+  ctx.fill();
+  // Main silver-cream body
+  ctx.fillStyle = '#eef2f6';
+  ctx.beginPath();
+  ctx.roundRect(-36, -98, 72, 250, 10);
+  ctx.fill();
+  // Shading strip on right side (Paris 1925 flat lighting)
+  ctx.fillStyle = 'rgba(15,23,42,0.16)';
+  ctx.fillRect(6, -98, 30, 250);
+  // Blue NASA stripe bands
+  ctx.fillStyle = '#1c4e8a';
+  ctx.fillRect(-36, -42, 72, 22);
+  ctx.fillRect(-36, 60, 72, 16);
+  // Gold Agena collar
+  ctx.fillStyle = '#f2b749';
+  ctx.fillRect(-34, -120, 68, 26);
+  // Nose cone
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(-34, -120);
+  ctx.quadraticCurveTo(-24, -194, 0, -228);
+  ctx.quadraticCurveTo(24, -194, 34, -120);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(15,23,42,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(4, -120);
+  ctx.quadraticCurveTo(18, -184, 0, -228);
+  ctx.quadraticCurveTo(24, -194, 34, -120);
+  ctx.closePath();
+  ctx.fill();
+  // Red nose tip
+  ctx.fillStyle = '#d7283a';
+  ctx.beginPath();
+  ctx.moveTo(-11, -192);
+  ctx.quadraticCurveTo(0, -234, 11, -192);
+  ctx.closePath();
+  ctx.fill();
+  // Vertical "NASA" accent bar
+  ctx.fillStyle = '#d7283a';
+  ctx.fillRect(-7, 2, 14, 48);
+
+  // Distress beacon on signal dropout
+  if (glitchOn){
+    const blink = 0.5 + 0.5 * Math.sin(t * 28);
+    drawRadialGlow(0, -148, 65 * blink, 'rgba(255,60,60,0.85)', 'rgba(255,60,60,0)');
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath();
+    ctx.arc(0, -148, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGantryTower(x, yBase, swingAmt){
+  ctx.save();
+  ctx.translate(x, yBase);
+  // Lattice steel tower
+  ctx.strokeStyle = '#3d2248';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(-48, 0); ctx.lineTo(-34, -590);
+  ctx.moveTo(48, 0); ctx.lineTo(34, -590);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  for (let y = 0; y > -560; y -= 70){
+    const w1 = lerp(48, 34, -y / 590);
+    const w2 = lerp(48, 34, -(y - 70) / 590);
+    ctx.beginPath();
+    ctx.moveTo(-w1, y); ctx.lineTo(w2, y - 70);
+    ctx.moveTo(w1, y); ctx.lineTo(-w2, y - 70);
+    ctx.moveTo(-w2, y - 70); ctx.lineTo(w2, y - 70);
+    ctx.stroke();
+  }
+  // Top crane & red beacon
+  ctx.fillStyle = '#4e2c5c';
+  ctx.fillRect(-44, -608, 110, 22);
+  ctx.fillStyle = '#ff6b57';
+  ctx.beginPath(); ctx.arc(0, -622, 8, 0, Math.PI * 2); ctx.fill();
+  // Swing arm pulling away on launch
+  ctx.save();
+  ctx.translate(36, -420);
+  ctx.rotate(-swingAmt * 0.95);
+  ctx.fillStyle = '#6a3b72';
+  ctx.fillRect(0, -8, 128, 16);
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCartoonEngineer(x, y, sc, opts){
+  const o = opts || {};
+  const shock = o.shock || 0;
+  const blink = o.blink || 0;
+  const headTilt = o.headTilt || 0;
+  const tieCol = o.tieCol || '#d7283a';
+  const hairCol = o.hairCol || '#2a1c18';
+  const skinCol = o.skinCol || '#efc09c';
+  const shirtCol = o.shirtCol || '#f4ecdb';
+  const armRaised = o.armRaised || 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+
+  // Raised arms when panicking
+  if (armRaised > 0.01){
+    [-1, 1].forEach(dir => {
+      ctx.save();
+      ctx.translate(dir * 72, -135);
+      ctx.rotate(dir * (-0.5 - armRaised * 1.4));
+      ctx.fillStyle = shirtCol;
+      ctx.beginPath();
+      ctx.roundRect(-16, -90, 32, 95, 14);
+      ctx.fill();
+      ctx.fillStyle = skinCol;
+      ctx.beginPath();
+      ctx.arc(0, -98, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Torso (1962 NASA white shirt & vest/jacket)
+  ctx.fillStyle = shirtCol;
+  ctx.beginPath();
+  ctx.roundRect(-84, -172, 168, 195, 34);
+  ctx.fill();
+  // Right side flat shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.beginPath();
+  ctx.roundRect(14, -172, 70, 195, [0, 34, 34, 0]);
+  ctx.fill();
+  // Narrow 60s tie
+  ctx.fillStyle = tieCol;
+  ctx.beginPath();
+  ctx.moveTo(-10, -166); ctx.lineTo(10, -166); ctx.lineTo(14, -65); ctx.lineTo(0, -45); ctx.lineTo(-14, -65);
+  ctx.closePath();
+  ctx.fill();
+  // Pocket protector with pens
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(24, -112, 34, 36);
+  ctx.fillStyle = '#2a8fb0'; ctx.fillRect(29, -124, 6, 14);
+  ctx.fillStyle = '#d7283a'; ctx.fillRect(41, -126, 6, 16);
+
+  // Neck
+  ctx.fillStyle = '#dfb08c';
+  ctx.fillRect(-16, -198, 32, 34);
+
+  // Head
+  ctx.save();
+  ctx.translate(0, -238);
+  ctx.rotate(headTilt);
+
+  // Ears
+  ctx.fillStyle = skinCol;
+  ctx.beginPath();
+  ctx.arc(-46, 2, 11, 0, Math.PI * 2);
+  ctx.arc(46, 2, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head circle + crescent shadow
+  ctx.fillStyle = skinCol;
+  ctx.beginPath();
+  ctx.arc(0, 0, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 48, -0.95, 0.95);
+  ctx.quadraticCurveTo(22, 0, 28, -39);
+  ctx.fill();
+
+  // Hair (1960s neat part)
+  ctx.fillStyle = hairCol;
+  ctx.beginPath();
+  ctx.arc(0, -12, 49, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.quadraticCurveTo(24, -44, -8, -30);
+  ctx.quadraticCurveTo(-36, -24, -49, -10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Eyes (widen on shock, squash on blink)
+  const eyeScale = (1 + 0.45 * shock);
+  const eyeYScale = eyeScale * (1 - 0.88 * blink);
+  [-17, 17].forEach(ex => {
+    ctx.save();
+    ctx.translate(ex, -4);
+    ctx.scale(eyeScale, eyeYScale);
+    if (shock > 0.2){
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#1d1420';
+    ctx.beginPath(); ctx.arc(0, 0, 5.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(2, -2, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+
+  // Retro 1962 horn-rimmed glasses
+  if (o.glasses){
+    ctx.strokeStyle = '#1f1b2c';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.roundRect(-33, -17, 28, 22, 6);
+    ctx.roundRect(5, -17, 28, 22, 6);
+    ctx.moveTo(-5, -8); ctx.lineTo(5, -8);
+    ctx.stroke();
+  }
+
+  // Eyebrows
+  const browLift = -shock * 9;
+  ctx.strokeStyle = hairCol;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-29, -22 + browLift); ctx.quadraticCurveTo(-17, -28 + browLift, -7, -22 + browLift);
+  ctx.moveTo(7, -22 + browLift); ctx.quadraticCurveTo(17, -28 + browLift, 29, -22 + browLift);
+  ctx.stroke();
+
+  // Nose
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(-1, -1); ctx.quadraticCurveTo(6, 11, -3, 15);
+  ctx.stroke();
+
+  // Mouth (shocked O vs calm)
+  if (shock > 0.35){
+    ctx.fillStyle = '#5c1e26';
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 9 + shock * 4, 7 + shock * 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#6e2e2a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-11, 25); ctx.quadraticCurveTo(0, 31, 11, 25);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawExplosion(x, y, prog, sc){
+  if (prog <= 0 || prog >= 1) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  const out = easeOut3(prog);
+  const fade = 1 - Math.pow(prog, 2.2);
+
+  // Expanding shockwave ring
+  ctx.save();
+  ctx.globalAlpha = fade * 0.75;
+  ctx.strokeStyle = '#fff1c9';
+  ctx.lineWidth = Math.max(2, 22 * (1 - prog));
+  ctx.beginPath();
+  ctx.arc(0, 0, 40 + out * 460, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Dark smoke puffs around rim
+  for (let i = 0; i < SMOKE_CLOUDS.length; i++){
+    const sm = SMOKE_CLOUDS[i];
+    const dist = (60 + out * 290) * sm.sp;
+    const px = Math.cos(sm.ang) * dist + sm.ox * 0.3;
+    const py = Math.sin(sm.ang) * dist + sm.oy * 0.3;
+    ctx.save();
+    ctx.globalAlpha = fade * 0.85;
+    ctx.fillStyle = i % 3 === 0 ? '#4d2336' : (i % 3 === 1 ? '#d74238' : '#ff9838');
+    ctx.beginPath();
+    ctx.arc(px, py, sm.r * (0.5 + out * 0.9), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Hot golden core
+  if (prog < 0.65){
+    const coreA = (1 - prog / 0.65);
+    drawRadialGlow(0, 0, 260 * (0.4 + out), `rgba(255,248,200,${coreA})`, 'rgba(255,130,40,0)');
+  }
+
+  // Flying rocket shards
+  for (let i = 0; i < DEBRIS.length; i++){
+    const d = DEBRIS[i];
+    const dist = out * d.dist;
+    const dx = Math.cos(d.ang) * dist;
+    const dy = Math.sin(d.ang) * dist + prog * prog * 180;
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(d.rot + prog * d.spin);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = d.col;
+    ctx.fillRect(-d.sz * 0.5, -d.sz * 0.25, d.sz, d.sz * 0.5);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawMainframeConsole(x, y, sc, t, panicAmt){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  // Steel rack body
+  ctx.fillStyle = '#2b384c';
+  ctx.beginPath();
+  ctx.roundRect(-210, -320, 420, 640, 20);
+  ctx.fill();
+  ctx.fillStyle = '#1b2433';
+  ctx.beginPath();
+  ctx.roundRect(-188, -296, 376, 592, 12);
+  ctx.fill();
+
+  // Dual magnetic tape reels
+  [-92, 92].forEach((rx, idx) => {
+    const ry = -168;
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(rx, ry, 78, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.arc(rx, ry, 68, 0, Math.PI * 2); ctx.fill();
+    const spin = t * (3.5 + panicAmt * 18) * (idx === 0 ? 1 : -1.2) + Math.sin(t * 25) * panicAmt * 1.4;
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(spin);
+    ctx.fillStyle = '#334155';
+    for (let k = 0; k < 3; k++){
+      ctx.rotate(Math.PI * 2 / 3);
+      ctx.beginPath();
+      ctx.moveTo(18, -14); ctx.arc(0, 0, 56, -0.45, 0.45); ctx.lineTo(18, 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffc94a';
+    ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+
+  // Blinking indicator lights matrix
+  for (let row = 0; row < 4; row++){
+    for (let col = 0; col < 10; col++){
+      const lx = -144 + col * 32;
+      const ly = -32 + row * 28;
+      const on = Math.sin(t * (6 + panicAmt * 26) + row * 1.7 + col * 2.3) > 0;
+      ctx.fillStyle = panicAmt > 0.4
+        ? (on ? '#ff4242' : '#47181d')
+        : (on ? '#49e2b6' : '#183c38');
+      ctx.beginPath();
+      ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Analog needle gauges
+  [-90, 0, 90].forEach((gx, idx) => {
+    const gy = 135;
+    ctx.fillStyle = '#f4ecdb';
+    ctx.beginPath(); ctx.arc(gx, gy, 36, Math.PI, 0); ctx.closePath(); ctx.fill();
+    const ang = -Math.PI * 0.5 + Math.sin(t * (2 + panicAmt * 28) + idx * 2) * (0.4 + panicAmt * 0.9);
+    ctx.strokeStyle = '#d7283a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(ang) * 28, gy + Math.sin(ang) * 28);
+    ctx.stroke();
+  });
+
+  // Vents
+  ctx.fillStyle = '#0f172a';
+  for (let v = 0; v < 4; v++){
+    ctx.fillRect(-145, 185 + v * 22, 290, 10);
+  }
+  ctx.restore();
+}
+
+function drawShip(x, y, sc, tilt, t, hornWave){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  ctx.scale(sc, sc);
+  // Smoke from funnel
+  for (let s = 0; s < 3; s++){
+    const age = ((t * 0.8 + s * 0.33) % 1);
+    ctx.save();
+    ctx.globalAlpha = (1 - age) * 0.45;
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(18 - age * 55, -72 - age * 70, 12 + age * 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Funnel
+  ctx.fillStyle = '#d7283a';
+  ctx.fillRect(6, -68, 22, 34);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(6, -68, 22, 9);
+  // White cabin bridge
+  ctx.fillStyle = '#f4ecdb';
+  ctx.fillRect(-44, -42, 86, 26);
+  ctx.fillStyle = '#2a8fb0';
+  for (let p = -34; p <= 28; p += 16){
+    ctx.fillRect(p, -36, 9, 9);
+  }
+  // Hull
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(-88, -16); ctx.lineTo(94, -16); ctx.lineTo(74, 22); ctx.lineTo(-68, 22); ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#d7283a';
+  ctx.fillRect(-68, 12, 142, 10);
+
+  if (hornWave > 0){
+    ctx.save();
+    ctx.globalAlpha = 1 - hornWave;
+    ctx.strokeStyle = '#ffc94a';
+    ctx.lineWidth = 4;
+    for (let k = 0; k < 2; k++){
+      ctx.beginPath();
+      ctx.arc(20, -64, 24 + hornWave * 75 + k * 24, -2.4, -0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// =====================================================================
+// SCENES (12 CLEAN DETERMINISTIC BEATS WITH 0.30s CROSSFADES)
+// =====================================================================
+
+// SCENE 1 (0.00 - 5.45s): EXPLOSIVE HOOK + EXPLOSION + $18M RAIN
+function renderScene1(t){
+  const entryU = clamp(t / 0.54, 0, 1);
+  const camU = easeOut3(clamp(t / 0.56, 0, 1));
+  const shake1 = shakeAt(t, 0.45, 0.42, 14);
+  const shake2 = shakeAt(t, 1.82, 0.65, 18);
+  const shake3 = shakeAt(t, 3.78, 0.35, 11);
+  const sh = { x: shake1.x + shake2.x + shake3.x, y: shake1.y + shake2.y + shake3.y };
+
+  // Rich Paris 1925 dusk palette
+  fillSky([[0,'#13143b'],[0.35,'#4a2868'],[0.64,'#b64b6f'],[0.86,'#f08d5b'],[1,'#ffd28a']]);
+  drawStars(t, 1200, 0.75);
+
+  ctx.save();
+  const s = lerp(1.46, 1.04, camU) + (t > 1.82 ? 0.04 * easeOut3(rango(t, 1.82, 3.2)) : 0);
+  const py = lerp(1280, 1020, camU);
+  applyCam(ctx, s, 540, py, sh);
+
+  // Horizon sun glow behind launch sky
+  drawRadialGlow(540, 1480, 520, 'rgba(255,212,135,0.45)', 'rgba(255,140,85,0)');
+
+  // Diagonal speed streaks during explosive hook
+  if (t < 1.85){
+    const lineFade = t < 1.3 ? 1 : 1 - rango(t, 1.3, 1.85);
+    ctx.save();
+    ctx.strokeStyle = '#fff5dc';
+    for (let i = 0; i < SPEED_LINES.length; i++){
+      const sl = SPEED_LINES[i];
+      const ly = ((sl.y0 + t * 2200) % 2100) - 200;
+      ctx.globalAlpha = sl.a * lineFade * (0.4 + 0.6 * (1 - entryU * 0.5));
+      ctx.lineWidth = sl.w;
+      ctx.beginPath();
+      ctx.moveTo(sl.x, ly);
+      ctx.lineTo(sl.x, ly + sl.len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Startled birds flying away on entry
+  for (let b = 0; b < 5; b++){
+    const bx = 240 + b * 140 + (b < 2 ? -1 : 1) * t * 240;
+    const by = 1320 - b * 45 - t * 140;
+    const flap = Math.sin(t * 22 + b) * 10;
+    ctx.strokeStyle = '#251436';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx - 18, by + flap);
+    ctx.quadraticCurveTo(bx - 9, by - 10, bx, by);
+    ctx.quadraticCurveTo(bx + 9, by - 10, bx + 18, by + flap);
+    ctx.stroke();
+  }
+
+  // Rocket blasts in from bottom offscreen (0.02..0.54s) then explodes at 1.82s
+  if (t < 1.98){
+    const rocketY = lerp(2080, 1060, easeOut3(entryU)) - rango(t, 0.54, 1.85) * 90;
+    const pitch = Math.sin(entryU * Math.PI * 1.6) * (1 - entryU) * -0.09
+                + (t > 1.3 ? Math.sin(t * 36) * 0.045 : 0);
+    const vibX = t > 1.3 ? Math.sin(t * 52) * 8 : 0;
+    drawAtlasRocket(540 + vibX, rocketY, pitch, 1.38, 1.0, t > 1.35, t, false, 0);
+
+    // Red warning lock ring at 1.1..1.85s
+    if (t > 1.05){
+      const wA = rango(t, 1.05, 1.3) * (1 - rango(t, 1.82, 1.98));
+      ctx.save();
+      ctx.globalAlpha = wA * (0.6 + 0.4 * Math.sin(t * 24));
+      ctx.strokeStyle = '#ff3d47';
+      ctx.lineWidth = 8;
+      ctx.setLineDash([24, 14]);
+      ctx.beginPath();
+      ctx.arc(540, rocketY - 40, 215, t * 2, t * 2 + Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Massive hook explosion at 1.82s
+  if (t >= 1.80){
+    drawExplosion(540, 960, rango(t, 1.80, 3.65), 1.32);
+  }
+
+  // "$18 million" gold seal & cash rain (3.55 - 5.45s)
+  if (t >= 3.45){
+    // Raining cartoon bills & coins
+    for (let i = 0; i < DOLLAR_RAIN.length; i++){
+      const dr = DOLLAR_RAIN[i];
+      const du = easeOut3(rango(t, 3.48 + dr.delay, 4.95 + dr.delay));
+      const bx = dr.x + Math.sin(t * 4 + i) * 18;
+      const by = lerp(dr.yStart, dr.yEnd, du);
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(dr.rot0 + t * dr.spin);
+      ctx.globalAlpha = rango(t, 3.48, 3.7);
+      if (dr.isCoin){
+        ctx.fillStyle = '#ffc94a';
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#b97714'; ctx.lineWidth = 4; ctx.stroke();
+      } else {
+        ctx.fillStyle = '#3b8c5c';
+        ctx.beginPath(); ctx.roundRect(-dr.w*0.5, -22, dr.w, 44, 6); ctx.fill();
+        ctx.strokeStyle = '#1f5434'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#b8f2c9';
+        ctx.font = '800 26px Figtree, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 1);
+      }
+      ctx.restore();
+    }
+
+    // Center $18M Price Tag Badge slamming in at 3.78s
+    const tagU = easeOutBack(rango(t, 3.68, 4.02));
+    ctx.save();
+    ctx.translate(540, 1080);
+    ctx.scale(tagU, tagU);
+    drawRadialGlow(0, 0, 380, 'rgba(255,201,74,0.45)', 'rgba(255,201,74,0)');
+    ctx.rotate(-0.04);
+    ctx.fillStyle = '#14202b';
+    ctx.beginPath(); ctx.roundRect(-298, -118, 596, 236, 30); ctx.fill();
+    ctx.fillStyle = '#ffc94a';
+    ctx.beginPath(); ctx.roundRect(-284, -104, 568, 208, 22); ctx.fill();
+    ctx.strokeStyle = '#8f5507'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.fillStyle = '#14202b';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 112px Figtree, sans-serif';
+    ctx.fillText('$18M', 0, -18);
+    ctx.font = '700 38px Figtree, sans-serif';
+    ctx.fillStyle = '#6e1b24';
+    ctx.fillText('DESTROYED IN SECONDS', 0, 62);
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // Foreground dark skyline silhouette
+  ctx.fillStyle = '#170d24';
+  ctx.fillRect(-320, 1740 + entryU * 30, 1720, 480);
+}
+
+// SCENE 2 (5.15 - 10.75s): JULY 1962 LAUNCHPAD & LIFTOFF TO VENUS
+function renderScene2(t){
+  const localT = t - 5.15;
+  const launchU = rango(t, 7.72, 10.75);
+  const sh = shakeAt(t, 7.75, 0.85, 11);
+
+  fillSky([[0,'#171645'],[0.38,'#562b69'],[0.68,'#c8566d'],[0.88,'#f39c64'],[1,'#ffd898']]);
+  drawStars(t, 1280, 0.85);
+
+  ctx.save();
+  const camS = lerp(1.02, 1.12, smooth(rango(t, 5.15, 10.75)));
+  const camY = lerp(1020, 900, smooth(rango(t, 7.6, 10.75)));
+  applyCam(ctx, camS, 540, camY, sh);
+
+  // Glowing Venus target & dotted trajectory arc
+  drawVenus(820, 650, 56, t);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,233,170,0.45)';
+  ctx.lineWidth = 5;
+  ctx.setLineDash([14, 16]);
+  ctx.beginPath();
+  ctx.moveTo(470, 1180);
+  ctx.quadraticCurveTo(510, 810, 775, 675);
+  ctx.stroke();
+  ctx.restore();
+
+  // Retro "JULY 1962" stamp badge on sky left (below subtitle zone)
+  if (t >= 5.58){
+    const bU = easeOutBack(rango(t, 5.58, 5.95));
+    ctx.save();
+    ctx.translate(285, 640);
+    ctx.scale(bU, bU);
+    ctx.rotate(-0.05);
+    ctx.fillStyle = '#f3ead8';
+    ctx.beginPath(); ctx.roundRect(-145, -52, 290, 104, 14); ctx.fill();
+    ctx.strokeStyle = '#d7283a'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.fillStyle = '#d7283a';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 50px Figtree, sans-serif';
+    ctx.fillText('JULY 1962', 0, 2);
+    ctx.restore();
+  }
+
+  // Far horizon dunes/pad base
+  ctx.fillStyle = '#381e47';
+  ctx.fillRect(-320, 1540, 1720, 420);
+
+  // Gantry tower (left of rocket)
+  const swing = smooth(rango(t, 7.45, 8.1));
+  drawGantryTower(355, 1550, swing);
+
+  // Venting LOX vapor before liftoff
+  if (t < 8.4){
+    const ventFade = 1 - rango(t, 7.9, 8.4);
+    for (let v = 0; v < 7; v++){
+      const vx = 470 + ((t * 95 + v * 36) % 240);
+      const vy = 1140 + Math.sin(t * 3 + v) * 14;
+      ctx.save();
+      ctx.globalAlpha = 0.45 * ventFade * (1 - (vx - 470)/260);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(vx, vy, 18 + (vx - 470) * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Mariner 1 rocket lifting off toward Venus!
+  const climb = Math.pow(launchU, 1.55);
+  const rx = lerp(470, 680, climb);
+  const ry = lerp(1360, 640, climb);
+  const rAng = lerp(0, 0.36, climb);
+  const flame = t < 7.6 ? 0 : smooth(rango(t, 7.6, 8.0));
+  drawAtlasRocket(rx, ry, rAng, 0.96, flame, false, t, false, 0);
+
+  // Ignition blast clouds at pad base
+  if (t >= 7.72){
+    const puffU = easeOut3(rango(t, 7.72, 9.6));
+    for (let k = 0; k < 14; k++){
+      const dir = k % 2 === 0 ? -1 : 1;
+      const px = 470 + dir * (40 + puffU * (140 + k * 28));
+      const py = 1525 - Math.sin(k * 1.4) * 45 - puffU * 35;
+      ctx.save();
+      ctx.globalAlpha = 0.72 * (1 - rango(t, 9.2, 10.6));
+      ctx.fillStyle = k % 3 === 0 ? '#ffd89a' : '#f1e5d6';
+      ctx.beginPath();
+      ctx.arc(px, py, 36 + puffU * 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+
+  // Dark foreground parallax silhouettes (Cape Canaveral palms & observers)
+  const parX = localT * -18;
+  ctx.save();
+  ctx.translate(parX, 0);
+  ctx.fillStyle = '#170d22';
+  ctx.fillRect(-320, 1690, 1720, 520);
+  // Two dark observer silhouettes on lower right
+  [820, 930].forEach((ox, idx) => {
+    ctx.beginPath();
+    ctx.arc(ox, 1650 + idx * 14, 34, 0, Math.PI * 2);
+    ctx.roundRect(ox - 54, 1682 + idx * 14, 108, 130, 26);
+    ctx.fill();
+  });
+  // Palm tree silhouette left
+  ctx.strokeStyle = '#170d22'; ctx.lineWidth = 18;
+  ctx.beginPath(); ctx.moveTo(110, 1740); ctx.quadraticCurveTo(130, 1580, 160, 1460); ctx.stroke();
+  for (let f = -2; f <= 2; f++){
+    ctx.beginPath();
+    ctx.moveTo(160, 1460);
+    ctx.quadraticCurveTo(160 + f * 55, 1420, 160 + f * 95, 1495 + Math.abs(f) * 18);
+    ctx.lineWidth = 14;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// SCENE 3A (10.45 - 13.90s): STRATOSPHERE FLIGHT & SIGNAL DROPOUT
+function renderScene3A(t){
+  const localT = t - 10.45;
+  const dropout = t >= 12.84;
+  const sh = shakeAt(t, 12.84, 0.45, 12);
+
+  fillSky([[0,'#04081a'],[0.45,'#0b1d47'],[0.8,'#1b4578'],[1,'#3c7fb5']]);
+  drawStars(t, 1520, 0.95);
+
+  ctx.save();
+  applyCam(ctx, lerp(1.02, 1.12, smooth(rango(t, 10.45, 13.9))), 540, 980, sh);
+
+  // Curved Earth horizon & atmosphere glow
+  drawRadialGlow(540, 2060, 720, 'rgba(92,196,255,0.45)', 'rgba(20,60,120,0)');
+  ctx.fillStyle = '#0d2647';
+  ctx.beginPath();
+  ctx.arc(540, 2720, 1220, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.fill();
+  ctx.strokeStyle = '#5bd2ff';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(540, 2720, 1220, Math.PI * 1.24, Math.PI * 1.76);
+  ctx.stroke();
+
+  // Radar dish silhouette on Earth curve
+  ctx.save();
+  ctx.translate(275, 1525);
+  ctx.fillStyle = '#061124';
+  ctx.fillRect(-14, 0, 28, 45);
+  ctx.rotate(-0.45);
+  ctx.beginPath(); ctx.arc(0, -18, 42, 0, Math.PI); ctx.fill();
+  ctx.restore();
+
+  // Rocket soaring diagonally across upper-mid sky
+  const rProg = smooth(rango(t, 10.45, 13.9));
+  const rx = lerp(420, 720, rProg);
+  const ry = lerp(1080, 780, rProg) + (dropout ? Math.sin(t * 28) * 14 : 0);
+  const rAng = 0.56 + (dropout ? Math.sin(t * 20) * 0.12 : 0);
+
+  // Guidance signal waves from Earth dish to rocket
+  if (!dropout){
+    for (let w = 0; w < 5; w++){
+      const p = ((t * 1.6 + w * 0.2) % 1);
+      const wx = lerp(295, rx - 30, p);
+      const wy = lerp(1485, ry + 35, p);
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.strokeStyle = '#4de8ff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 28 + p * 68, -1.25, -0.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    // Snapped jagged red glitch lightning when signal drops out!
+    const gFade = 1 - rango(t, 13.5, 13.9);
+    ctx.save();
+    ctx.globalAlpha = gFade * (0.5 + 0.5 * Math.sin(t * 45));
+    ctx.strokeStyle = '#ff424e';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(295, 1485);
+    for (let s = 1; s <= 7; s++){
+      const frac = s / 7;
+      const jx = lerp(295, rx - 30, frac) + (s < 7 ? Math.sin(s * 19 + t * 50) * 44 : 0);
+      const jy = lerp(1485, ry + 35, frac) + (s < 7 ? Math.cos(s * 23 + t * 40) * 44 : 0);
+      ctx.lineTo(jx, jy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawAtlasRocket(rx, ry, rAng, 0.92, 0.9, dropout, t, false, 0);
+  ctx.restore();
+}
+
+// SCENE 3B (13.60 - 16.15s): GROUND CONTROL BACKUP SWITCH
+function renderScene3B(t){
+  const switchU = smooth(rango(t, 13.96, 14.32));
+  const sh = shakeAt(t, 14.08, 0.28, 7);
+
+  // Paris 1925 teal salon palette adapted to 1962 NASA Mission Control!
+  fillSky([[0,'#173f42'],[0.55,'#235958'],[1,'#194242']]);
+  ctx.save();
+  applyCam(ctx, lerp(1.04, 1.12, smooth(rango(t, 13.6, 16.15))), 540, 1020, sh);
+
+  // Warm sconce radial lights on teal wall
+  drawRadialGlow(220, 740, 290, 'rgba(255,217,138,0.45)', 'rgba(255,217,138,0)');
+  drawRadialGlow(860, 740, 290, 'rgba(255,217,138,0.45)', 'rgba(255,217,138,0)');
+
+  // Mainframe console on left
+  drawMainframeConsole(285, 1140, 0.92, t, 0.05);
+
+  // Green backup status light beam when switch flips
+  if (switchU > 0.2){
+    drawRadialGlow(560, 910, 310 * switchU, 'rgba(85,245,175,0.38)', 'rgba(85,245,175,0)');
+  }
+
+  // Backup Switch Console in foreground right-center
+  ctx.fillStyle = '#33293a';
+  ctx.beginPath(); ctx.roundRect(450, 1210, 480, 460, 20); ctx.fill();
+  ctx.fillStyle = '#1f1826';
+  ctx.fillRect(480, 1245, 420, 180);
+
+  // "BACKUP" indicator panel
+  ctx.fillStyle = switchU > 0.5 ? '#26b37e' : '#2a373b';
+  ctx.beginPath(); ctx.roundRect(535, 1105, 290, 84, 14); ctx.fill();
+  ctx.strokeStyle = '#d8b463'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = switchU > 0.5 ? '#ffffff' : '#64748b';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 44px Figtree, sans-serif';
+  ctx.fillText('BACKUP ON', 680, 1148);
+
+  // NASA Engineer reaching to flip brass lever
+  const blink = (t > 14.8 && t < 14.95) ? 1 : 0;
+  drawCartoonEngineer(790, 1210, 1.15, {
+    glasses: true, tieCol: '#2a8fb0', shock: 0, blink,
+    headTilt: lerp(-0.08, 0.04, switchU)
+  });
+
+  // Brass lever
+  const leverAng = lerp(-0.65, 0.62, switchU);
+  ctx.save();
+  ctx.translate(610, 1340);
+  ctx.fillStyle = '#475569';
+  ctx.beginPath(); ctx.roundRect(-28, -28, 56, 56, 12); ctx.fill();
+  ctx.rotate(leverAng);
+  ctx.strokeStyle = '#d8b463'; ctx.lineWidth = 18; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -125); ctx.stroke();
+  ctx.fillStyle = '#d7283a';
+  ctx.beginPath(); ctx.arc(0, -135, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// SCENE 4 (15.85 - 22.85s): HAND-COPIED EQUATION & MISSING OVERBAR
+function renderScene4(t){
+  const zoomU = smooth(rango(t, 16.5, 21.8));
+  const barLost = t >= 21.09;
+  const sh = shakeAt(t, 21.09, 0.36, 9);
+
+  // Mahogany desk with warm brass tungsten lamp pool
+  fillSky([[0,'#2c1714'],[0.5,'#47251d'],[1,'#291410']]);
+  ctx.save();
+  const camS = lerp(1.0, 1.34, zoomU);
+  const camX = lerp(540, 710, zoomU);
+  const camY = lerp(1040, 1080, zoomU);
+  applyCam(ctx, camS, camX, camY, sh);
+
+  // Warm tungsten pool
+  drawRadialGlow(560, 980, 620, 'rgba(255,214,132,0.42)', 'rgba(255,170,90,0)');
+
+  // Steaming coffee mug (Paris 1925 homage!)
+  ctx.save();
+  ctx.translate(165, 800);
+  ctx.fillStyle = '#e8dcc8';
+  ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3b2117';
+  ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
+  // Steam curl
+  ctx.strokeStyle = 'rgba(255,250,240,0.45)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-10, -48);
+  ctx.quadraticCurveTo(-24, -85 + Math.sin(t*3)*8, 6, -120);
+  ctx.stroke();
+  ctx.restore();
+
+  // Left sheet: Original Equation Paper WITH glowing overbar R̄
+  ctx.save();
+  ctx.translate(310, 1110);
+  ctx.rotate(-0.06);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.roundRect(-165, -245, 340, 490, 10); ctx.fill();
+  ctx.fillStyle = '#f5ebd6';
+  ctx.beginPath(); ctx.roundRect(-175, -255, 340, 490, 10); ctx.fill();
+  // Printed lines
+  ctx.fillStyle = '#9a8a70';
+  for (let l = 0; l < 4; l++){
+    ctx.fillRect(-135, -205 + l * 36, 220 - (l % 2) * 50, 10);
+  }
+  // Bold R with golden overbar
+  ctx.fillStyle = '#1d2735';
+  ctx.font = '800 132px Figtree, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('R', 0, 28);
+  // OVERBAR
+  drawRadialGlow(0, -56, 95, 'rgba(255,201,74,0.65)', 'rgba(255,201,74,0)');
+  ctx.fillStyle = '#e59a1a';
+  ctx.beginPath(); ctx.roundRect(-54, -68, 108, 20, 8); ctx.fill();
+  ctx.fillStyle = '#475569';
+  ctx.font = '700 28px Figtree, sans-serif';
+  ctx.fillText('ORIGINAL', 0, 165);
+  ctx.restore();
+
+  // Right sheet: Hand-copied Code Sheet MISSING the overbar!
+  ctx.save();
+  ctx.translate(725, 1110);
+  ctx.rotate(0.04);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.roundRect(-165, -245, 340, 490, 10); ctx.fill();
+  ctx.fillStyle = '#f7f1e3';
+  ctx.beginPath(); ctx.roundRect(-175, -255, 340, 490, 10); ctx.fill();
+  // Margin stripe
+  ctx.fillStyle = '#d7283a';
+  ctx.globalAlpha = 0.28;
+  ctx.fillRect(-130, -255, 4, 490);
+  ctx.globalAlpha = 1;
+  // Copied code lines
+  ctx.fillStyle = '#64748b';
+  for (let l = 0; l < 4; l++){
+    ctx.fillRect(-110, -205 + l * 36, 210, 9);
+  }
+
+  // Hand-copied R
+  const writeR = rango(t, 17.5, 18.6);
+  if (writeR > 0){
+    ctx.save();
+    ctx.globalAlpha = writeR;
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '800 132px Figtree, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('R', 0, 28);
+    ctx.restore();
+  }
+
+  // Dotted ghost overbar that disappears at 21.09s!
+  if (t > 19.3 && !barLost){
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 16);
+    ctx.strokeStyle = '#ff9838';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([12, 10]);
+    ctx.strokeRect(-52, -68, 104, 18);
+    ctx.restore();
+  } else if (barLost){
+    // Vanishing dust puff + pulsing red alert circle around missing bar spot!
+    const puffU = rango(t, 21.09, 22.1);
+    if (puffU < 1){
+      for (let p = 0; p < 8; p++){
+        const pa = (p / 8) * Math.PI * 2;
+        ctx.save();
+        ctx.globalAlpha = 1 - puffU;
+        ctx.fillStyle = '#ffc94a';
+        ctx.beginPath();
+        ctx.arc(Math.cos(pa) * puffU * 75, -58 + Math.sin(pa) * puffU * 45, 9 * (1 - puffU), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    // Red warning circle where bar should be
+    ctx.save();
+    ctx.strokeStyle = '#e8323c';
+    ctx.lineWidth = 9;
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 20);
+    ctx.beginPath();
+    ctx.ellipse(0, -58, 72, 28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = barLost ? '#d7283a' : '#475569';
+  ctx.font = '700 28px Figtree, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(barLost ? 'BAR MISSING!' : 'HAND-COPIED', 0, 165);
+  ctx.restore();
+
+  // Animated hand + fountain pen gliding across sheet
+  const penU = smooth(rango(t, 16.4, 20.8));
+  const penX = lerp(630, 880, penU) + Math.sin(t * 12) * (t < 20.8 ? 16 : 0);
+  const penY = lerp(1110, 1210, penU) + Math.cos(t * 10) * (t < 20.8 ? 10 : 0);
+  ctx.save();
+  ctx.translate(penX, penY);
+  ctx.rotate(0.45);
+  ctx.fillStyle = '#1f2937';
+  ctx.beginPath(); ctx.roundRect(-10, -180, 20, 180, 6); ctx.fill();
+  ctx.fillStyle = '#ffc94a';
+  ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(0, 28); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// SCENE 5A (22.55 - 26.20s): MOST EXPENSIVE HYPHEN IN HISTORY
+function renderScene5A(t){
+  const glintU = rango(t, 24.55, 25.4);
+  const sh = shakeAt(t, 24.68, 0.3, 8);
+
+  fillSky([[0,'#120e24'],[0.5,'#251b42'],[1,'#140d22']]);
+  ctx.save();
+  applyCam(ctx, lerp(1.0, 1.09, smooth(rango(t, 22.55, 26.2))), 540, 1020, sh);
+
+  // Dramatic museum spotlight cone
+  const coneG = ctx.createLinearGradient(540, 400, 540, 1480);
+  coneG.addColorStop(0, 'rgba(255,226,148,0.34)');
+  coneG.addColorStop(1, 'rgba(255,226,148,0)');
+  ctx.fillStyle = coneG;
+  ctx.beginPath();
+  ctx.moveTo(420, 420); ctx.lineTo(660, 420); ctx.lineTo(960, 1520); ctx.lineTo(120, 1520);
+  ctx.closePath();
+  ctx.fill();
+
+  // Stacks of gold coins & bills flanking velvet pedestal
+  [-260, -175, 175, 260].forEach((ox, idx) => {
+    const h = 160 + (idx % 2) * 95;
+    const x = 540 + ox;
+    const yTop = 1460 - h;
+    ctx.fillStyle = idx % 2 === 0 ? '#2f7a50' : '#d89b28';
+    ctx.beginPath(); ctx.roundRect(x - 42, yTop, 84, h, 8); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let s = 18; s < h; s += 20){
+      ctx.fillRect(x - 40, yTop + s, 80, 4);
+    }
+  });
+
+  // Crimson velvet pedestal
+  ctx.fillStyle = '#3b1c26';
+  ctx.beginPath(); ctx.roundRect(350, 1320, 380, 260, 16); ctx.fill();
+  ctx.fillStyle = '#8c1d2b';
+  ctx.beginPath(); ctx.roundRect(330, 1260, 420, 76, 22); ctx.fill();
+  ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 6; ctx.stroke();
+
+  // Giant floating golden HYPHEN / OVERBAR
+  const bob = Math.sin(t * 3.2) * 14;
+  drawRadialGlow(540, 1020 + bob, 260, 'rgba(255,208,92,0.55)', 'rgba(255,208,92,0)');
+  ctx.save();
+  ctx.translate(540, 1020 + bob);
+  const pop = t > 24.65 ? 1 + 0.14 * Math.sin(clamp((t - 24.65)/0.35, 0, 1) * Math.PI) : 1;
+  ctx.scale(pop, pop);
+  ctx.fillStyle = '#ffc94a';
+  ctx.beginPath(); ctx.roundRect(-165, -36, 330, 72, 24); ctx.fill();
+  ctx.fillStyle = '#fff5cf';
+  ctx.beginPath(); ctx.roundRect(-145, -24, 290, 18, 9); ctx.fill();
+  ctx.strokeStyle = '#9c5d0b'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.roundRect(-165, -36, 330, 72, 24); ctx.stroke();
+  ctx.restore();
+
+  // Shimmering stars around hyphen
+  for (let i = 0; i < 6; i++){
+    const sx = 320 + i * 88;
+    const sy = 900 + Math.sin(i * 2.1 + t * 2) * 130;
+    const sc = 0.4 + 0.6 * Math.sin(t * 5 + i);
+    ctx.save();
+    ctx.translate(sx, sy); ctx.scale(sc, sc);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+// SCENE 5B (25.90 - 28.85s): SMOOTHING NOISY RADAR DATA
+function renderScene5B(t){
+  const sweepU = smooth(rango(t, 26.70, 28.25));
+  const sweepX = lerp(175, 905, sweepU);
+
+  fillSky([[0,'#112730'],[0.6,'#173a42'],[1,'#0c1e24']]);
+  ctx.save();
+  applyCam(ctx, lerp(1.0, 1.08, smooth(rango(t, 25.9, 28.85))), 540, 1020);
+
+  // Retro 1962 Radar Oscilloscope Housing
+  ctx.fillStyle = '#2b343e';
+  ctx.beginPath(); ctx.roundRect(105, 680, 870, 720, 36); ctx.fill();
+  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 10; ctx.stroke();
+
+  // CRT Screen
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(150, 730, 780, 560, 28); ctx.clip();
+  ctx.fillStyle = '#071b1e';
+  ctx.fillRect(150, 730, 780, 560);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(72,216,184,0.18)';
+  ctx.lineWidth = 2;
+  for (let gx = 150; gx <= 930; gx += 65){
+    ctx.beginPath(); ctx.moveTo(gx, 730); ctx.lineTo(gx, 1290); ctx.stroke();
+  }
+  for (let gy = 730; gy <= 1290; gy += 70){
+    ctx.beginPath(); ctx.moveTo(150, gy); ctx.lineTo(930, gy); ctx.stroke();
+  }
+
+  // Jagged noisy radar wave (right of sweepX) vs Smoothed cyan sine wave (left of sweepX)
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  // Draw noisy red-orange wave on un-smoothed right side
+  ctx.strokeStyle = '#ff574d';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  for (let i = 0; i < NOISE_WAVE.length; i++){
+    const wx = lerp(165, 915, i / (NOISE_WAVE.length - 1));
+    if (wx < sweepX - 10) continue;
+    const wy = 1010 + NOISE_WAVE[i] * Math.cos(t * 4 + i * 0.2) * 0.9;
+    if (wx <= sweepX + 10) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+
+  // Draw silky smooth cyan wave on left side behind sweeping bar
+  if (sweepU > 0.01){
+    ctx.strokeStyle = '#48f0c8';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    for (let x = 165; x <= sweepX; x += 12){
+      const wy = 1010 + Math.sin((x - 165) * 0.014 - t * 2.5) * 44;
+      if (x === 165) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+
+  // Sweeping golden overbar filter line!
+  if (sweepU > 0){
+    drawRadialGlow(sweepX, 1010, 140, 'rgba(255,201,74,0.45)', 'rgba(255,201,74,0)');
+    ctx.strokeStyle = 'rgba(255,201,74,0.6)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(sweepX, 740); ctx.lineTo(sweepX, 1280); ctx.stroke();
+
+    ctx.fillStyle = '#ffc94a';
+    ctx.beginPath(); ctx.roundRect(sweepX - 58, 994, 116, 32, 12); ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Knobs below CRT screen
+  [260, 420, 660, 820].forEach(kx => {
+    ctx.fillStyle = '#141a21';
+    ctx.beginPath(); ctx.arc(kx, 1345, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d8b463';
+    ctx.fillRect(kx - 4, 1322, 8, 22);
+  });
+
+  ctx.restore();
+}
+
+// SCENE 6A (28.55 - 30.65s): COMPUTER PANICS!
+function renderScene6A(t){
+  const panicU = smooth(rango(t, 29.15, 29.85));
+  const sh = shakeAt(t, 29.73, 0.75, 14);
+
+  fillSky([[0,'#1b1224'],[0.5,'#32192b'],[1,'#180c17']]);
+  ctx.save();
+  applyCam(ctx, lerp(1.04, 1.15, panicU), 540, 1020, sh);
+
+  // Red alarm strobe glow
+  const alarm = panicU * (0.45 + 0.55 * Math.sin(t * 28));
+  drawRadialGlow(540, 720, 620, `rgba(255,58,64,${0.48 * alarm})`, 'rgba(255,58,64,0)');
+
+  // Panicking Mainframe Center
+  drawMainframeConsole(540, 1080, 1.08, t, panicU);
+
+  // Two shocked NASA operators flanking mainframe
+  drawCartoonEngineer(230, 1360, 1.05, {
+    glasses: true, tieCol: '#d7283a', hairCol: '#3a2418',
+    shock: panicU, armRaised: panicU, headTilt: -0.08 * panicU
+  });
+  drawCartoonEngineer(850, 1360, 1.05, {
+    glasses: false, tieCol: '#2a8fb0', hairCol: '#7d7d88',
+    shock: panicU, armRaised: panicU, headTilt: 0.08 * panicU
+  });
+
+  // Alarm bell dome at top of console
+  ctx.fillStyle = alarm > 0.4 ? '#ff3d47' : '#7a1f28';
+  ctx.beginPath(); ctx.arc(540, 690, 42, Math.PI, 0); ctx.closePath(); ctx.fill();
+
+  ctx.restore();
+}
+
+// SCENE 6B (30.35 - 35.25s): STEERING TOWARD CROWDED ATLANTIC SHIPPING LANES
+function renderScene6B(t){
+  const localU = smooth(rango(t, 30.35, 35.25));
+  const sh = shakeAt(t, 32.5, 0.4, 8);
+
+  fillSky([[0,'#060f24'],[0.45,'#11274f'],[0.82,'#214b78'],[1,'#316792']]);
+  drawStars(t, 1280, 0.7);
+
+  ctx.save();
+  applyCam(ctx, lerp(1.0, 1.12, localU), 540, 1060, sh);
+
+  // Safe green dotted line going up-right vs Erratic red dive path down to ocean!
+  ctx.save();
+  ctx.strokeStyle = 'rgba(72,240,200,0.35)';
+  ctx.lineWidth = 5; ctx.setLineDash([12, 14]);
+  ctx.beginPath(); ctx.moveTo(220, 740); ctx.quadraticCurveTo(540, 600, 960, 520); ctx.stroke();
+
+  ctx.strokeStyle = '#ff444f';
+  ctx.lineWidth = 7; ctx.setLineDash([16, 12]);
+  ctx.beginPath();
+  ctx.moveTo(220, 740);
+  ctx.bezierCurveTo(440, 620, 580, 960, 740, 1340);
+  ctx.stroke();
+  ctx.restore();
+
+  // Rogue Mariner 1 rocket diving steeply toward ships!
+  const diveP = smooth(rango(t, 30.45, 34.9));
+  const rx = lerp(240, 710, diveP) + Math.sin(t * 14) * 14;
+  const ry = lerp(740, 1245, diveP * diveP * 0.8 + diveP * 0.2);
+  const rAng = lerp(0.85, 2.35, diveP) + Math.sin(t * 18) * 0.14;
+  drawAtlasRocket(rx, ry, rAng, 0.88, 1.0, true, t, false, 0);
+
+  // Layered rolling Atlantic waves (3 planes!)
+  const drawWaveLayer = (yBase, amp, freq, spd, col) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(-340, 2240);
+    for (let x = -340; x <= 1420; x += 40){
+      const wy = yBase + Math.sin(x * freq + t * spd) * amp;
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(1420, 2240);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  drawWaveLayer(1430, 18, 0.011, 2.2, '#102b4d');
+
+  // 3 Crowded Atlantic Cargo Ships bobbing in the shipping lanes!
+  const hornU = t > 33.7 ? ((t - 33.7) % 0.9) / 0.9 : 0;
+  drawShip(300, 1445 + Math.sin(t * 2.3) * 10, 1.05, Math.sin(t * 2.1) * 0.05, t, 0);
+  drawShip(620, 1485 + Math.sin(t * 2.6 + 1) * 12, 1.22, Math.sin(t * 2.4 + 1) * 0.06, t, hornU);
+  drawShip(885, 1450 + Math.sin(t * 2.1 + 2) * 9, 0.96, Math.sin(t * 2.2 + 2) * 0.05, t, 0);
+
+  // Red danger target rings pulsing over ships
+  const targA = 0.45 + 0.55 * Math.sin(t * 16);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,66,76,${targA})`;
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.ellipse(620, 1495, 145, 42, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  drawWaveLayer(1560, 22, 0.009, -2.6, '#0a1f3a');
+  drawWaveLayer(1710, 28, 0.008, 3.1, '#061326');
+
+  ctx.restore();
+}
+
+// SCENE 7A (34.95 - 38.45s): SELF-DESTRUCT BUTTON SLAM & FIREBALL
+function renderScene7A(t){
+  const pressU = smooth(rango(t, 36.75, 36.96));
+  const explodeT = rango(t, 37.21, 38.65);
+  const sh1 = shakeAt(t, 36.85, 0.25, 9);
+  const sh2 = shakeAt(t, 37.21, 1.10, 20);
+  const sh = { x: sh1.x + sh2.x, y: sh1.y + sh2.y };
+
+  fillSky([[0,'#060d20'],[0.55,'#14274a'],[1,'#091426']]);
+  drawStars(t, 1250, 0.8);
+
+  ctx.save();
+  applyCam(ctx, lerp(1.0, 1.08, smooth(rango(t, 34.95, 38.45))), 540, 1000, sh);
+
+  // Ocean horizon in upper viewport
+  ctx.fillStyle = '#0a1b33';
+  ctx.fillRect(-320, 1220, 1720, 240);
+
+  // Diving rocket before 37.21s, then HUGE SELF-DESTRUCT explosion!
+  if (t < 37.30){
+    const dp = rango(t, 34.95, 37.21);
+    drawAtlasRocket(lerp(420, 560, dp), lerp(740, 920, dp), 2.1, 0.98, 1.0, true, t, false, 0);
+  }
+  if (t >= 37.21){
+    drawExplosion(550, 910, explodeT, 1.55);
+  }
+
+  // Foreground Range Safety Console with huge red SELF-DESTRUCT button!
+  ctx.fillStyle = '#1d2633';
+  ctx.beginPath(); ctx.roundRect(-60, 1340, 1200, 720, 34); ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-60, 1340, 1200, 18);
+
+  // Button housing
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.ellipse(540, 1525, 165, 62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 8; ctx.stroke();
+
+  // Red dome button depressing at 36.85s
+  const btnDepth = pressU * 26;
+  drawRadialGlow(540, 1470 + btnDepth, 210, 'rgba(255,58,64,0.45)', 'rgba(255,58,64,0)');
+  ctx.fillStyle = '#a31521';
+  ctx.beginPath(); ctx.ellipse(540, 1500 + btnDepth * 0.3, 126, 46, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff3844';
+  ctx.beginPath(); ctx.ellipse(540, 1468 + btnDepth, 122, 44, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 32px Figtree, sans-serif';
+  ctx.fillText('DESTRUCT', 540, 1468 + btnDepth);
+
+  // Hand hovering and slamming button
+  const handY = t < 36.6
+    ? 1310 + Math.sin(t * 7) * 12
+    : lerp(1310, 1425, pressU);
+  ctx.save();
+  ctx.translate(560, handY);
+  ctx.fillStyle = '#262842';
+  ctx.beginPath(); ctx.roundRect(10, -20, 320, 95, 28); ctx.fill();
+  ctx.fillStyle = '#efc09c';
+  ctx.beginPath(); ctx.ellipse(-18, 20, 62, 44, -0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// SCENE 7B (38.15 - 40.70s): PUT THAT SINGLE LINE BACK IN
+function renderScene7B(t){
+  const drawBarU = smooth(rango(t, 38.95, 39.65));
+  const checkU = easeOutBack(rango(t, 39.65, 40.05));
+
+  fillSky([[0,'#1f171c'],[0.5,'#352324'],[1,'#1e1316']]);
+  ctx.save();
+  applyCam(ctx, lerp(1.12, 1.24, smooth(rango(t, 38.15, 40.7))), 540, 1060);
+
+  drawRadialGlow(540, 1040, 560, 'rgba(255,220,145,0.42)', 'rgba(255,180,95,0)');
+
+  // Crisp sheet centered
+  ctx.save();
+  ctx.translate(540, 1100);
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.roundRect(-245, -285, 510, 590, 18); ctx.fill();
+  ctx.fillStyle = '#f8f2e4';
+  ctx.beginPath(); ctx.roundRect(-255, -295, 510, 590, 18); ctx.fill();
+
+  // Giant R
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '800 220px Figtree, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('R', 0, 35);
+
+  // Drawing the golden overbar back in!
+  if (drawBarU > 0){
+    const barW = 165 * drawBarU;
+    drawRadialGlow(0, -108, 130 * drawBarU, 'rgba(72,240,180,0.5)', 'rgba(72,240,180,0)');
+    ctx.fillStyle = '#2a8fb0';
+    ctx.beginPath(); ctx.roundRect(-82, -124, barW, 28, 12); ctx.fill();
+  }
+
+  // Pen drawing tip tracking bar
+  if (drawBarU > 0 && drawBarU < 0.99){
+    const px = -82 + 165 * drawBarU;
+    ctx.save();
+    ctx.translate(px, -110);
+    ctx.rotate(0.42);
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.roundRect(-11, -185, 22, 185, 6); ctx.fill();
+    ctx.fillStyle = '#ffc94a';
+    ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.lineTo(0, 30); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  // Green checkmark stamp on completion
+  if (t >= 39.65){
+    ctx.save();
+    ctx.translate(155, -180);
+    ctx.scale(checkU, checkU);
+    ctx.fillStyle = '#22b573';
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-22, 2); ctx.lineTo(-5, 19); ctx.lineTo(24, -15); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// SCENE 7C (40.40 - 44.00s): MARINER 2 REACHES VENUS!
+function renderScene7C(t){
+  const prog = smooth(rango(t, 40.40, 44.00));
+
+  // Grand Paris-1925 celestial violet-rose-gold twilight cosmos!
+  fillSky([[0,'#0e0f36'],[0.42,'#36205e'],[0.75,'#98496c'],[1,'#f2aa74']]);
+  drawStars(t, 1680, 0.95);
+
+  ctx.save();
+  applyCam(ctx, lerp(1.0, 1.10, prog), 540, 1020);
+
+  // Golden trajectory curve from lower-left to Venus
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,148,0.45)';
+  ctx.lineWidth = 6; ctx.setLineDash([14, 16]);
+  ctx.beginPath();
+  ctx.moveTo(140, 1520);
+  ctx.quadraticCurveTo(420, 1080, 770, 815);
+  ctx.stroke();
+  ctx.restore();
+
+  // Huge luminous Venus in upper-right
+  drawVenus(795, 790, 148, t);
+
+  // Sparkling trail behind Mariner 2
+  const mx = lerp(215, 625, prog);
+  const my = lerp(1465, 955, prog);
+  for (let i = 0; i < SPARKS.length; i++){
+    const sp = SPARKS[i];
+    const tw = 0.4 + 0.6 * Math.sin(t * sp.sp + sp.ph);
+    ctx.save();
+    ctx.globalAlpha = tw * 0.65;
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Mariner 2 unfolding solar panels as it cruises smoothly to Venus
+  const wingOpen = smooth(rango(t, 40.6, 42.1));
+  drawAtlasRocket(mx, my, 0.65, 1.15, 0, false, t, true, wingOpen);
+
+  ctx.restore();
+}
+
+const SCENES = [
+  { start: 0.00,  end: 5.45,  fade: 0.00, fn: renderScene1 },
+  { start: 5.15,  end: 10.75, fade: 0.30, fn: renderScene2 },
+  { start: 10.45, end: 13.90, fade: 0.30, fn: renderScene3A },
+  { start: 13.60, end: 16.15, fade: 0.30, fn: renderScene3B },
+  { start: 15.85, end: 22.85, fade: 0.30, fn: renderScene4 },
+  { start: 22.55, end: 26.20, fade: 0.30, fn: renderScene5A },
+  { start: 25.90, end: 28.85, fade: 0.30, fn: renderScene5B },
+  { start: 28.55, end: 30.65, fade: 0.30, fn: renderScene6A },
+  { start: 30.35, end: 35.25, fade: 0.30, fn: renderScene6B },
+  { start: 34.95, end: 38.45, fade: 0.30, fn: renderScene7A },
+  { start: 38.15, end: 40.70, fade: 0.30, fn: renderScene7B },
+  { start: 40.40, end: 44.00, fade: 0.30, fn: renderScene7C }
+];
+
+function renderAt(t){
+  t = clamp(t, 0, DURATION);
+  const cw = canvas.width || 1080, ch = canvas.height || 1920;
+  ctx.setTransform(cw / 1080, 0, 0, ch / 1920, 0, 0);
+  ctx.clearRect(0, 0, 1080, 1920);
+
+  const drawFade = (fn, alpha) => {
+    if (alpha <= 0.001) return;
+    if (alpha >= 0.999){ fn(t); return; }
+    const mainCtx = ctx;
+    ctx = bufCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, 1080, 1920);
+    try { fn(t); } finally { ctx = mainCtx; }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(bufCanvas, 0, 0);
+    ctx.restore();
+  };
+
+  for (let i = 0; i < SCENES.length; i++){
+    const sc = SCENES[i];
+    if (t < sc.start || t > sc.end) continue;
+    const alpha = sc.fade > 0 ? smooth(rango(t, sc.start, sc.start + sc.fade)) : 1;
+    drawFade(sc.fn, alpha);
+  }
+
+  // Edge cinematic vignette
+  const vig = ctx.createRadialGradient(540, 960, 460, 540, 960, 1180);
+  vig.addColorStop(0, 'rgba(4,8,18,0)');
+  vig.addColorStop(1, 'rgba(4,8,18,0.48)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 1080, 1920);
+
+  // Beat impact flashes
+  const flashA = Math.min(0.45,
+    pulseFlash(t, 0.45, 0.24, 0.24) +
+    pulseFlash(t, 1.82, 0.34, 0.40) +
+    pulseFlash(t, 3.78, 0.22, 0.22) +
+    pulseFlash(t, 7.75, 0.26, 0.24) +
+    pulseFlash(t, 12.84, 0.24, 0.30) +
+    pulseFlash(t, 21.09, 0.22, 0.22) +
+    pulseFlash(t, 29.73, 0.26, 0.24) +
+    pulseFlash(t, 37.21, 0.40, 0.44) +
+    pulseFlash(t, 39.65, 0.24, 0.25)
+  );
+  if (flashA > 0.005){
+    ctx.save();
+    ctx.globalAlpha = flashA;
+    ctx.fillStyle = '#fff6e4';
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.restore();
+  }
+
+  // Casa-style subtitles on top
+  ctx.setTransform(cw / 1080, 0, 0, ch / 1920, 0, 0);
+  dibujarSubtitulos(ctx, t, listaGolpes);
+}
+
+window.renderAt = renderAt;
+window.addEventListener('hf-seek', e => {
+  window.__hfControlled = true;
+  renderAt(e.detail.time);
+});
+
+renderAt(0);
+let t0 = null;
+function tick(now){
+  const ts = (typeof now === 'number' && !Number.isNaN(now)) ? now : performance.now();
+  if (t0 === null) t0 = ts;
+  const elapsed = (ts - t0) / 1000;
+  const t = elapsed <= DURATION ? elapsed : (elapsed <= DURATION + 0.05 ? DURATION : elapsed % DURATION);
+  if (!window.__hfControlled) renderAt(t);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
