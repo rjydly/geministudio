@@ -7,7 +7,7 @@ description: Create 16:9 horizontal longform animated videos (5–8 minutes) as 
 
 You power the user's browser-based **Longform Studio** (`longform-studio/index.html`), which handles multi-part audio slots (1 file per ~30s chapter block), combined Whisper speech-to-text transcription across all parts, block-by-block HTML pasting & individual preview/export, interactive timeline scrubbing + volume + fullscreen, and final stitched **16:9 Full HD (1920×1080) or 4K UHD (3840×2160) at 30 or 60 fps H.264 + AAC MP4** export.
 
-*(Note: `longform-studio` complements `short-studio` for horizontal 16:9 YouTube videos. Use `agents/example_block.html` — a standalone single ~30-second block from a full longform video — as your visual reference for **human characters, animation detail, props, synchronized motion, lighting, and 16:9 staging**.)*
+*(Note: `longform-studio` complements `short-studio` for horizontal 16:9 YouTube videos. Use `agents/example_block.html` — a standalone single ~30-second block from a full longform video — as your visual reference for **human characters, continuous acting/gesticulation, animation detail, props, synchronized motion, lighting, and 16:9 staging**.)*
 
 ---
 
@@ -72,14 +72,21 @@ Viewers click longform history for curiosity and stay because every minute escal
 
 ---
 
-## 3. Engineering an Explosive Opening, Beat Impacts & Motion Sync (`0.00 – 0.65 s`)
+## 3. Engineering an Explosive Opening, Continuous Life & Motion Sync (`0.00 – 0.65 s`)
 
 - **Fast Physical Entry (`0.02 – 0.55 s`):** Never start a major beat static in center. Bring hero subjects in from off-screen (`easeOut3`) with momentum streaks, smoke, dust, splintering props, or water spray.
 - **Aggressive Camera Hook:** Pair openings and major twists with crash-zooms or whip-pans (`scale 1.35 -> 1.0`). Always paint backgrounds across **16:9 overscan bounds (`x: -320..2240`, `y: -220..1300`)** so shakes and pans never reveal empty edges.
 - **Impact Lock & Micro-Shake:** Trigger decaying camera shake (`±10–14 px`) synced with `whoosh` / `boom` / `impact_ice` / `pop` in `sfx.json`.
 - **Instant Opening Caption (`<= 0.12 s`):** Pop the opening words onto screen immediately (`ADELANTO = 0.06`) so motion, audio, and text hit together.
+- **CRITICAL — ZERO FROZEN 3–5 SECOND HOLDS (CONTINUOUS CHARACTER & WORLD LIFE!):**
+  - **NEVER** leave a 3–6 second scene where ONLY the subtitles and a slow camera zoom move while characters sit or stand like mannequins!
+  - **Speaking & Listening Life:** Whenever characters are conversing, pleading, explaining, or reacting, animate:
+    1) **Animated speaking mouth (`talk: 0.5 + 0.5 * Math.sin(t * 16)`)** on whoever is talking/pleading,
+    2) **Expressive arm/hand gesturing** (`frontArm` oscillating smoothly with `Math.sin(t * 5.2)`, torso leaning gently),
+    3) **Head nods & tilts (`headTilt: Math.sin(t * 4.0) * 0.05`)** + **periodic eye blinks (`blink: posMod(t + offset, 3.2) > 3.04 ? 1 : 0`)**,
+    4) **Ambient world motion:** flickering sconce candle halos, rising chimney/mug/lamp steam, rippling cloth flags, swaying grass/wheat, drifting clouds, or reactive props (papers sliding, pen signing, eyebrows furrowing).
 - **STRICT MOTION & CHASE SYNCHRONIZATION RULES (NEVER DESYNC CHARACTERS & WORLD!):**
-  1. **Chase Curves Must Stay Locked:** In any chase scene, NEVER give the chaser a fast `easeOut` entry and the runner a delayed slow curve—that causes the chaser to awkwardly overtake and pass the runner! Drive both along synchronized progress (`leadX(t)` and `chaserX(t) = leadX(t) - gap(t)`) so the chase tension reads cleanly across the entire beat.
+  1. **Chase Curves Must Stay Locked:** In any chase scene, NEVER give the chaser a fast `easeOut` entry and the runner a delayed slow curve—that causes the chaser to awkwardly overtake and pass the runner! Drive both along synchronized progress (`leadX(t)` and `chaserX(t) = leadX(t) - gap(t)`) so chase tension reads cleanly across the entire beat.
   2. **Ground-Object & World-Scroll Lock:** If the background (`scrollX(t)`) scrolls horizontally to follow a moving vehicle/runner, EVERY static ground prop or fallen/collapsed character (`drawCollapsedCharacter`) MUST move at `-scrollX` (`x = worldX - scrollX`), OR stop `scrollX` completely when framing stationary ground characters! Never leave a collapsed soldier pinned at screen `x = 160` while dirt scrolls at `400 px/s` underneath—it looks like they are being dragged!
   3. **Legs Must Match Motion:** Never translate a character across the ground (`dx/dt != 0`) while `moving: false` (it looks like sliding with stiff straight legs). Whenever a character is walking/running, `moving` MUST stay `true` (`walkPhase = t * speed`) until they stop.
 
@@ -87,7 +94,7 @@ Viewers click longform history for curiosity and stay because every minute escal
 
 ## 4. Visual Style: 16:9 Widescreen Flat Illustrated Cartoon (`agents/example_block.html` Reference Standard)
 
-Match the clean, richly animated **Flat Illustrated Cartoon** style established in **`agents/example_block.html`** (a standalone ~30s single-block showcase from a full longform video—study its **human character acting, hand-over-head layering, pose precision, layered worlds, authentic newspapers/maps, lighting, and 16:9 staging**):
+Match the clean, richly animated **Flat Illustrated Cartoon** style established in **`agents/example_block.html`** (a standalone ~30s single-block showcase from a full longform video—study its **human character acting, talking/gesticulating poses, hand-over-head layering, perspective depth, layered worlds, authentic newspapers/maps, lighting, and 16:9 staging**):
 
 ### A. Widescreen 16:9 Staging, High-Craft Props & 3-Plane Depth
 - **Color, Light & Atmosphere:** Multi-stop sky and interior gradients (e.g. twilight `#171542 -> #542a68 -> #c1516f -> #ffd58a`; cold vault `#040a17 -> #0d1d36 -> #142c4a`; warm wood-paneled room `#173e42 -> #255d5b -> #143336`), radial sun/sconce/lantern glows, diagonal sunbeams, soft haze bands, edge vignette (`rgba(4,8,18,0.48)`), and brief impact flashes (`0.20–0.45` alpha).
@@ -95,18 +102,17 @@ Match the clean, richly animated **Flat Illustrated Cartoon** style established 
   - *Interiors:* subtle diamond wallpaper motifs, wainscoting/dado rails with gold molding, wall sconces with flickering radial halos, framed maps/crests, perspective floorboards, desks, open chairs, glassware, hanging lanterns.
   - *Exteriors & Landscapes:* distant mountain ridges, gumtree/pine silhouettes, multi-part farmhouses (stone foundation, timber planking, shuttered paned windows with warm light, shingled gables, stone chimney with smoke, porch steps, picket fences), telegraph poles with sagging wires, road pebbles, golden water reflections.
   - *Maps:* Trace **recognizable geographic silhouettes** with real coastlines, peninsulas, gulfs, islands, state borders, and pin markers—never a single vague rounded blob!
-  - *Newspapers:* Draw an authentic multi-column broadsheet (`masthead`, date & issue bar, bold banner headline, horizontal divider rule, **vertical column rules**, framed illustration box with caption, and crisp multi-column body copy lines).
-- **3-Plane Depth & Dynamic 16:9 Composition (`x: -320..2240, y: -220..1300`):**
+  - *Newspapers:* Draw an authentic multi-column broadsheet (`masthead`, date & issue bar, bold banner headline, horizontal divider rule, **vertical column rules**, framed illustration box with caption, and crisp multi-column body copy lines)—and use **`drawFitText`** on EVERY text line so headlines and subheadlines never overflow the paper edge!
+- **3-Plane Depth & Perspective Scale Rule (`x: -320..2240, y: -220..1300`):**
   - **Background:** Sky gradients, twinkling stars, radial sun/moon, distant skyline/mountains with slow horizontal parallax.
-  - **Midground Hero & Dialogue Stage (`y: 120..860`):** Use full horizontal breadth—left-vs-right confrontations, over-the-shoulder cliff overlooks across wide vistas, presenter + `.mp4` clip monitor side-by-side (`presenter at x ≈ 340`, `.mp4 monitor at x: 640..1760`), or wide parchment maps/diagrams. Keep character heads inside `y: 180..680` and feet grounded around `y = 815..860` so nothing touches the bottom subtitle band (`y = 940`).
-  - **Dark Foreground Silhouettes (`y: 860..1150`):** Faster-parallax foreground elements (railings, sandbags, crowd silhouettes, hills, waves) framing bottom edges while keeping the bottom-center subtitle zone uncluttered.
-- **Continuous Camera & Impact Per Beat:** Never leave the camera frozen—use slow drifts, rack pans, or push-ins during holds, and whip-zooms into transitions. Every beat needs one unmistakable visual impact.
+  - **Background Buildings vs. Foreground Characters (CRITICAL PERSPECTIVE SEPARATION):** When a character stands in front of a house, cabin, or building, NEVER place their feet at almost the same Y as the building base (`50 px` apart makes the character look like a giant next to a miniature dollhouse!). Instead, set the **background building smaller (`sc ≈ 0.72–0.85`) closer to the horizon (`y_houseBase ≈ 660–700`)**, and place the **foreground character further forward (`GROUND_Y >= y_houseBase + 115`, e.g., `GROUND_Y = 835–870`)**, creating unmistakable spatial depth!
+  - **Dark Foreground Silhouettes (`y: 860..1150`):** Faster-parallax foreground elements (railings, sandbags, crowd silhouettes, hills, waves) framing bottom edges while keeping the bottom-center subtitle zone (`y = 940`) completely uncluttered.
 
 ### B. Strict Grounding, Spatial Clearance & Zero-Overflow Rules (MANDATORY)
-1. **Shared `FLOOR_Y` Grounding Constant (Zero Floating Chairs, Buildings, Flagpoles, or People):**
-   - Define an explicit `FLOOR_Y` / `GROUND_Y` per scene (e.g., `const FLOOR_Y = 865;` well inside the drawn floor surface `y: 830..1300`) and derive ALL resting coordinates from it:
-     - **Standing Character:** feet sit at `y_char + (22 + legLen + 24) * s`. With default `legLen = 104`, `y_char = GROUND_Y - 150 * s`.
-     - **Seated on Open Chair / Bench (`sitting: true`):** shoe soles sit at `y_char + (22 + legLen * 0.62 + 24) * s` (`= y_char + 110.5 * s`). Therefore set **`y_char = GROUND_Y - 110.5 * s`**, draw chair seat top at `y_seat = y_char + 26 * s`, and draw chair legs extending **all the way down to `GROUND_Y`** with a flat contact shadow at `GROUND_Y`!
+1. **Shared `FLOOR_Y` / `GROUND_Y` Grounding Constant (Zero Floating Chairs, Buildings, Flagpoles, or People):**
+   - Define an explicit `GROUND_Y` per scene well inside the drawn floor surface (not balanced on the top border line of the floor!) and derive ALL resting coordinates from it:
+     - **Standing Character:** feet sit at `y_char + (22 + legLen + 24) * s`. With default `legLen = 104`, **`y_char = GROUND_Y - 150 * s`**.
+     - **Seated on Open Chair / Bench (`sitting: true`):** shoe soles sit at `y_char + (22 + legLen * 0.62 + 24) * s` (`= y_char + 110.5 * s`). Therefore set **`y_char = GROUND_Y - 110.5 * s`**, draw chair seat top at `seatY = y_char + 26 * s`, and draw chair legs extending **all the way down to `GROUND_Y`** with a flat contact shadow at `GROUND_Y`!
      - **Full-Width Ground & Cliffs:** Any coastal bluff, meadow, floor, or shore platform MUST extend edge-to-edge across the entire overscan (`-320..2240`) and extend solidly down past `y = 1300`. Never end a grassy bluff diagonally in mid-air above water.
      - **Calculate Plateau Space Before Placing Props:** When drawing curved islands or hills, define an explicit flat top terrace (`x_left..x_right` at `y_terrace`) wide enough to hold ALL buildings, trees, characters, and flagpoles inside its bounds with safe margin. Every flagpole `yBase` must sink **inside** the solid turf (with an earth mound socket when planted in grass), NEVER hovering above a slope.
      - **Waterlines & Ships:** Sea horizons must start cleanly at the distant shoreline (`y_horizon`). Always interleave ships **between** rolling wave layers with white waterline wake foam at the hull bottom.
@@ -114,16 +120,16 @@ Match the clean, richly animated **Flat Illustrated Cartoon** style established 
      - **Horizontal Ground Contact Shadows:** Shadows ALWAYS lie flat on the horizontal ground plane (`y = groundY`), never rotated sideways on falling bodies (`drawCollapsedCharacter`).
 2. **Character & Vehicle Clearance Rules (Zero Face Obstruction!):**
    - **Head Spacing:** Keep adjacent characters spaced at least `|x1 - x2| >= (102 * s1 + 102 * s2) * 1.15` so giant cartoon heads never crash awkwardly into each other.
-   - **Never Obstruct Faces with Vehicle Bars / Weapons:** Never draw truck roof pillars, windshield bars, or gun barrels across a character's face or mouth! Place cab frames cleanly ahead of the driver, place flatbed passengers well clear behind the cab (`>= 180 px` at `s = 1`), and mount weapons/steering wheels at chest/waist height (`y_char - 45 * s`), never at eye/mouth level.
-   - **Gentle Vehicle Suspension:** Keep vehicle engine/road bounce subtle (`2.5–4.5 px` smooth amplitude), never jarring `8–10 px` vertical jitter.
-3. **Exact Text & Box Auto-Measurement (`drawBadgeBox` & `drawStamp`):**
-   - **STRICTLY FORBIDDEN:** Hardcoding fixed box widths (`roundRect(-185, ...)`) around illustration labels!
-   - **Mandatory Solution:** ALWAYS use `drawBadgeBox` and `drawStamp`, which measure exact pixel width (`ctx.measureText(text).width`) and vertical glyph bounds (`actualBoundingBoxAscent + actualBoundingBoxDescent`) for every line and size the container around the text.
+   - **Never Obstruct Faces with Vehicle Bars / Weapons:** Never draw truck roof pillars, windshield bars, or gun barrels across a character's face or mouth! Place cab frames cleanly ahead of the driver, place flatbed passengers well clear behind the cab, and mount weapons/steering wheels at waist/chest height (`y_char - 45 * s`), never at eye/mouth level.
+   - **Gentle Vehicle Suspension:** Keep vehicle engine/road bounce subtle (`2.5–4.0 px` smooth amplitude), never jarring `8–10 px` jitter.
+3. **Exact Text & Box Auto-Measurement (`drawBadgeBox`, `drawStamp` & `drawFitText`):**
+   - **STRICTLY FORBIDDEN:** Hardcoding fixed box widths around labels OR drawing raw `fillText(...)` on newspapers, scrolls, maps, or signs without clamping width!
+   - **Mandatory Solution:** ALWAYS use `drawBadgeBox` / `drawStamp` for badges/stamps and **`drawFitText`** for EVERY line drawn inside a newspaper, map, scroll, poster, or wooden sign so text automatically scales down if `measureText(text).width > maxW` and NEVER overflows any edge!
 4. **Safe Modulo & Positive Radius Guards:**
-   - Always compute cyclic animations (`smoke`, `waves`, `sweat`, `sparkles`, `embers`) with `const posMod = (v, m) => ((v % m) + m) % m;` rather than raw `%`.
+   - Always compute cyclic animations (`smoke`, `waves`, `sweat`, `sparkles`, `embers`, `blink`) with `const posMod = (v, m) => ((v % m) + m) % m;` rather than raw `%`.
    - Guard radial glows (`if (r <= 0.1) return;`) and wrap dynamic `arc()` radii in `Math.max(1, ...)`.
 
-#### Mandatory Spatial Auto-Badge & Safe Math Helpers (USE VERBATIM)
+#### Mandatory Spatial Auto-Badge, Fit-Text & Safe Math Helpers (USE VERBATIM)
 
 ```js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -147,6 +153,20 @@ function drawRadialGlow(x, y, r, colInner, colOuter) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawFitText(text, cx, cy, maxW, font, color, align = 'center') {
+  ctx.save();
+  ctx.font = font;
+  const w = ctx.measureText(text).width;
+  const scale = w > maxW ? (maxW / w) : 1;
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 
 function drawBadgeBox(cx, cy, lines, opts = {}) {
@@ -383,51 +403,38 @@ function drawFlagUK(x, yBase, poleH, sc, t, mound) {
 Every human character (protagonists, side characters, soldiers, officials, hosts, background crowds) MUST use this exact signature cartoon rig style:
 
 1. **Core Visual Signature:**
-   - **Giant Rounded Oval Head (`rx = 102, ry = 92`):** Thick crisp `#141216` black outline (`7.5 px`), soft hair cap with curved bangs swoop & subtle glossy crescent (`rgba(255,255,255,0.11)`), small vertical oval black eyes (`6.2 × 8.5`) with a crisp white glint dot (`r = 2.5`), curved arched eyebrows, **two soft coral-peach cheek blush ovals (`rgba(234,142,110,0.78)`)**, and expressive mouth (`happy` U-smile, `grumpy` flat line, `angry` gritted box, `shock` O-mouth, `panting` tongue, `sleep` tiny circle, `sick`/`dizzy` wavy line).
-   - **Pill/Capsule Torso (`roundRect(-62, -120, 124, 152, 54)`):** Subtle left shading band (`rgba(0,0,0,0.09)`) + thick `#141216` outline (`7.5 px`). Supports multiple clean outfits (`'hoodie'` with U-drawstrings & kangaroo pocket, `'coat'`/`'suit'` with white V-neck collar & tie, `'singlet'` with shorts & race `bib`, `'farmer'` overalls, `'soldier'` tunic with cross-belt & brass buckle, `'admiral'` with gold epaulets, `'mailman'` satchel strap).
+   - **Giant Rounded Oval Head (`rx = 102, ry = 92`):** Thick crisp `#141216` black outline (`7.5 px`), soft hair cap with curved bangs swoop & subtle glossy crescent (`rgba(255,255,255,0.11)`), small vertical oval black eyes (`6.2 × 8.5`) with a crisp white glint dot (`r = 2.5`), curved arched eyebrows, **two soft coral-peach cheek blush ovals (`rgba(234,142,110,0.78)`)**, and expressive mouth (`happy`, `grumpy`, `angry`, `shock`, `panting`, `sleep`, `sick`/`dizzy`, plus animated speaking **`talk: 0..1`** and **`headTilt`**!).
+   - **Pill/Capsule Torso (`roundRect(-62, -120, 124, 152, 54)`):** Subtle left shading band (`rgba(0,0,0,0.09)`) + thick `#141216` outline (`7.5 px`). Supports multiple clean outfits (`'hoodie'`, `'coat'`/`'suit'`, `'singlet'`, `'farmer'`, `'soldier'`, `'admiral'`, `'mailman'`).
    - **Stick Limbs & Round Hands/Oval Feet:**
      - Arms: Solid `#141216` quadratic curve (`lineWidth = 13.5`, `lineCap = 'round'`) ending in circular skin-colored hands (`r = 14.5`, `#141216` stroke `6.5 px`).
-     - **CRITICAL HAND-OVER-HEAD RULE:** Whenever the front arm reaches UP toward face/eye/hat level (`frontArm.wy < -125 || opts.frontArmInFront`), `drawCuteCharacter` MUST render `frontArm` **AFTER `drawCuteHead`** (and any face-level prop like spyglass, binoculars, bugle, or cup right at the hand!) so the hand NEVER disappears behind the giant head!
+     - **CRITICAL HAND-OVER-HEAD RULE:** Whenever the front arm reaches UP toward face/eye/hat level (`frontArm.wy < -125 || opts.frontArmInFront`), `drawCuteCharacter` MUST render `frontArm` **AFTER `drawCuteHead`** (and any face-level prop like spyglass, binoculars, bugle, or cup right at the hand!) so the hand NEVER hides behind the giant head!
      - Legs: Solid `#141216` quadratic knee-bent curves (`lineWidth = 15`, `lineCap = 'round'`) ending in dark oval shoes (`ellipse(fx, fy+7, 13, 17)`).
 2. **Forward Stride Physics (NEVER Moonwalk!):**
    - `x(θ) = sin(θ) * amp`, so forward horizontal velocity is `dx/dθ = cos(θ) > 0`.
    - Foot lift MUST use **`Math.max(0, Math.cos(phase)) * liftAmp`**—lifting ONLY during forward swing (`cos > 0`) and staying planted at `0` while pushing backward (`cos <= 0`)!
-   - Knee bends strictly **forward**, and arms swing in **opposite phase** to legs (`armSwing = Math.sin(walkPhase) * 30`).
    - When `moving` is `false` (standing still), BOTH feet rest completely flat on the ground (`amp = 0, liftAmp = 0`).
-3. **16:9 Canonical Placement & Pose Cookbook:**
-   - **16:9 Standing Grounding:** Given `GROUND_Y` inside the stage floor (e.g., `GROUND_Y = 875`), place standing character at `y = GROUND_Y - 150 * s` (`s = 0.88..1.05`) so shoes sit firmly on `GROUND_Y` and well clear of the bottom subtitle band (`y = 940`).
-   - **Standing Idle:** `moving: false` (both feet flat on `GROUND_Y`).
-   - **Walking / Running:** `moving: true, walkPhase: t * speed` (`10–14` walking, `18–22` sprinting), optional `bodyLean: 0.15`.
-   - **Presenter / Host Beside a `.mp4` Clip Frame (16:9 Hybrid Mode):**
+3. **16:9 Canonical Placement & Active Acting Cookbook:**
+   - **Active Speaking & Listening Dialogue (NEVER Static Mannequins!):**
      ```js
-     drawCuteCharacter(330, GROUND_Y - 150 * 0.96, 0.96, {
-       outfit: 'hoodie', bodyCol: '#2a8fb0', expr: 'happy', moving: false, lookX: 1,
-       frontArm: { sx: -52, sy: -84, ex: -8, ey: -102, wx: 96, wy: -120 }
-     });
-     ```
-   - **Holding Spyglass / Binoculars / Bugle / Cup at Eye or Mouth Level (`handOverHead` auto-triggers!):**
-     ```js
-     // Hand at (wx: 28, wy: -190) -> wy < -125 draws hand IN FRONT of head!
-     drawCuteCharacter(x, GROUND_Y - 150 * s, s, {
-       outfit: 'soldier', hat: 'slouch', expr: 'grumpy', moving: false, lookX: 1,
-       frontArmInFront: true,
-       frontArm: { sx: -52, sy: -84, ex: -14, ey: -145, wx: 28, wy: -190 }
-     });
-     // Draw spyglass centered right in the raised hand at (x + 28 * s, y - 190 * s)!
-     ```
-   - **Seated on an Open Chair / Bench (`sitting: true`):**
-     ```js
-     // Exact GROUND_Y grounding: shoe soles sit at y + 110.5 * s === GROUND_Y!
-     const s = 0.96, charY = GROUND_Y - 110.5 * s, seatY = charY + 26 * s;
-     // Draw chair with horizontal shadow on GROUND_Y, seat at seatY, legs down to GROUND_Y
+     // Speaker pleading / arguing with oscillating arm gesture, talking mouth, head nod & blink:
+     const g = Math.sin(t * 5.2);
+     const talkAmt = 0.5 + 0.5 * Math.sin(t * 16);
+     const blink = posMod(t, 3.1) > 2.95 ? 1 : 0;
      drawCuteCharacter(540, charY, s, {
-       outfit: 'farmer', sitting: true, noShadow: true, expr: 'shock',
-       frontArm: { sx: -52, sy: -84, ex: 12, ey: -64, wx: 88, wy: -88 }
+       outfit: 'farmer', sitting: true, noShadow: true, expr: 'happy',
+       talk: talkAmt, headTilt: Math.sin(t * 3.8) * 0.05, blink,
+       frontArm: { sx: -52, sy: -84, ex: 12, ey: -64 - g * 18, wx: 88 + g * 14, wy: -88 - g * 28 }
      });
      ```
-   - **Seated Behind a Solid Desk / News Table / Vehicle (`noLegs: true, noShadow: true`):**
-     Draw chair backrest -> draw character with `{ noLegs: true, noShadow: true }` -> draw solid desk/chassis in front of lower torso so legs NEVER poke underneath!
-   - **Collapsed / Sleeping on Floor (`drawCollapsedCharacter`):** NEVER rotate a standing rig like a rigid plank! Use `drawCollapsedCharacter(x, GROUND_Y, s, prog, opts)` with a flat horizontal ground shadow anchored at `GROUND_Y` (and if the camera is scrolling the ground, scroll `x` with `-scrollX`!).
+   - **Presenter / Host Beside a `.mp4` Clip Frame (16:9 Hybrid Mode):**
+     `drawCuteCharacter(330, GROUND_Y - 150 * 0.96, 0.96, { outfit: 'hoodie', talk: talkAmt, blink, headTilt: Math.sin(t*3)*0.04, frontArm: { sx: -52, sy: -84, ex: -8, ey: -102, wx: 96, wy: -120 + Math.sin(t*4)*14 } });`
+   - **Holding Spyglass / Binoculars / Bugle / Cup at Eye Level (`handOverHead` auto-triggers!):**
+     `frontArmInFront: true, frontArm: { sx: -52, sy: -84, ex: -12, ey: -156, wx: 38, wy: -206 }` — draw spyglass at `(x + 38 * s, y - 206 * s)`!
+   - **Seated on Open Chair (`sitting: true`):**
+     `charY = GROUND_Y - 110.5 * s`, `seatY = charY + 26 * s`, chair legs down to `GROUND_Y`!
+   - **Seated Behind Solid Desk / Inside Vehicle (`noLegs: true, noShadow: true`):**
+     Legs never poke beneath desk or truck chassis!
+   - **Collapsed / Sleeping (`drawCollapsedCharacter(x, GROUND_Y, s, prog, opts)`):** Flat horizontal ground shadow anchored at `GROUND_Y`.
 
 #### Mandatory Cute Human Character Code (USE VERBATIM — DO NOT ALTER)
 
@@ -460,7 +467,6 @@ function drawCuteStickLegs(walkPhase, legLen, moving, dangling, cramp, kneeBend,
   const amp = moving && !sitting ? 28 : 0;
   const liftAmp = moving && !sitting ? 19 : 0;
 
-  // Forward stride physics: foot lifts ONLY when swinging forward (cos > 0), planted on push-off (cos <= 0)
   const ph1 = walkPhase;
   const ph2 = walkPhase + Math.PI;
   const sx1 = Math.sin(ph1) * amp;
@@ -484,7 +490,6 @@ function drawCuteStickLegs(walkPhase, legLen, moving, dangling, cramp, kneeBend,
     let fx, fy, shoeAng = 0;
     const kb = kneeBend || 0;
     if (sitting) {
-      // Natural seated 90-degree L-bend: sole rests at y + (22 + len * 0.62 + 24) * s
       const kx = L.hx + 46;
       const ky = 22;
       fx = kx + 4;
@@ -529,13 +534,14 @@ function drawCuteStickLegs(walkPhase, legLen, moving, dangling, cramp, kneeBend,
   }
 }
 
-// --- 3. CUTE ROUNDED HEAD, BLUSH, GLOSSY EYES & HATS ---
+// --- 3. CUTE ROUNDED HEAD, BLUSH, TALKING MOUTH & HATS ---
 function drawCuteHead(opts) {
   const skinCol = opts.skinCol || '#f8d4ad';
   const hairCol = opts.hairCol || '#332018';
   const hat = opts.hat || 'hair'; // 'hair'|'beanie'|'straw'|'tophat'|'boater'|'cap'|'kepi'|'slouch'|'shako'|'bicorne'|'sweatband'
   const hatCol = opts.hatCol || '#252936';
   const expr = opts.expr || 'happy'; // 'happy'|'grumpy'|'angry'|'shock'|'dizzy'|'sleep'|'panting'|'sick'
+  const talk = opts.talk || 0;
   const blink = opts.blink || 0;
   const lookX = opts.lookX || 0;
   const lookY = opts.lookY || 0;
@@ -698,7 +704,7 @@ function drawCuteHead(opts) {
     ctx.moveTo(42, -20); ctx.lineTo(16, -9);
     ctx.stroke();
   } else if (expr !== 'sleep') {
-    const lift = expr === 'shock' ? -8 : 0;
+    const lift = expr === 'shock' ? -8 : (talk > 0.4 ? -3 : 0);
     ctx.beginPath(); ctx.arc(-29, -12 + lift, 11, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     ctx.beginPath(); ctx.arc(29, -12 + lift, 11, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
   }
@@ -741,6 +747,11 @@ function drawCuteHead(opts) {
     ctx.beginPath();
     ctx.moveTo(-16, 26); ctx.quadraticCurveTo(-8, 19, 0, 26); ctx.quadraticCurveTo(8, 33, 16, 26);
     ctx.stroke();
+  } else if (talk > 0.18) {
+    ctx.fillStyle = '#731b26';
+    ctx.beginPath();
+    ctx.ellipse(0, 23, 8 + talk * 4, 3 + talk * 8.5, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
   } else if (expr === 'grumpy') {
     ctx.beginPath(); ctx.moveTo(-12, 24); ctx.lineTo(12, 24); ctx.stroke();
   } else if (expr === 'sleep') {
@@ -844,7 +855,7 @@ function drawCuteTorso(bodyCol, trimCol, outfit, bib) {
   ctx.restore();
 }
 
-// --- 5. UNIVERSAL STANDING / MOVING / SEATED / CARRIED CHARACTER (WITH RAISED-HAND LAYER FIX) ---
+// --- 5. UNIVERSAL STANDING / MOVING / SEATED / CARRIED CHARACTER (WITH HEAD TILT & HAND-OVER-HEAD FIX) ---
 function drawCuteCharacter(x, y, s, opts = {}) {
   const facing = opts.facing || 1;
   const skinCol = opts.skinCol || '#f8d4ad';
@@ -857,6 +868,7 @@ function drawCuteCharacter(x, y, s, opts = {}) {
   const noShadow = !!opts.noShadow;
   const noLegs = !!opts.noLegs;
   const bodyLean = opts.bodyLean || 0;
+  const headTilt = opts.headTilt || 0;
   const legLen = opts.legLen || 104;
   const armWave = opts.armWave || 0;
   const kneeBend = opts.kneeBend || 0;
@@ -895,10 +907,10 @@ function drawCuteCharacter(x, y, s, opts = {}) {
   const headBob = moving && !sitting ? Math.sin(walkPhase * 2) * 3.5 : 0;
   ctx.save();
   ctx.translate(0, -214 + headBob);
+  ctx.rotate(headTilt);
   drawCuteHead(opts);
   ctx.restore();
 
-  // Raised arms (spyglass, bugle, mug, salute) draw AFTER head so hand is NEVER hidden behind head!
   if (!opts.frontArmBehind && handOverHead) {
     drawCuteStickArm(frontArm.sx, frontArm.sy, frontArm.ex, frontArm.ey, frontArm.wx, frontArm.wy, skinCol);
   }
