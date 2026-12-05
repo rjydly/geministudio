@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gemini Studio · Shorts i Longform</title>
+<style>
+  :root{--bg:#0b0f17;--panel:#131a24;--panel2:#1a2230;--border:#243044;--text:#e6edf3;--muted:#8b98a9;--blue:#2f81f7;--blue2:#1f6feb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+  .wrap{width:100%;max-width:920px}
+  h1{margin:0 0 6px;font-size:26px;font-weight:700}
+  p.sub{margin:0 0 26px;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  a.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;text-decoration:none;color:inherit;transition:border-color .15s,background .15s,transform .15s}
+  a.card:hover{border-color:var(--blue);background:var(--panel2);transform:translateY(-2px)}
+  .card h2{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+  .card p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+  .badge{font-size:11px;font-weight:700;color:#79c0ff;background:rgba(47,129,247,.15);border:1px solid rgba(47,129,247,.4);border-radius:999px;padding:2px 9px}
+  .go{font-size:13px;font-weight:600;color:var(--blue)}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Gemini Studio</h1>
+    <p class="sub">Dues eines al navegador per generar vídeo amb IA: shorts verticals 9:16 i vídeo llarg 16:9.</p>
+    <div class="grid">
+      <a class="card" href="shorts_studio/">
+        <h2>Short Studio <span class="badge">9:16</span></h2>
+        <p>Veu TTS, timestamps Whisper, animació canvas amb SFX i export MP4 vertical amb àudio.</p>
+        <span class="go">Obrir Short Studio →</span>
+      </a>
+      <a class="card" href="longform-studio/">
+        <h2>Longform Studio <span class="badge">16:9</span></h2>
+        <p>Blocs narratius, reproductor amb barra de progrés i export MP4 en Full HD o 4K.</p>
+        <span class="go">Obrir Longform Studio →</span>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

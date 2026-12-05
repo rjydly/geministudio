@@ -44,9 +44,23 @@
   .status{margin-top:6px;font-size:12px;color:var(--muted)}
   .err{margin-top:10px;background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.45);color:#ffa198;border-radius:8px;padding:10px 12px;font-size:13px;display:none}
   .preview-sticky{position:sticky;top:16px}
-  .preview-box{position:relative;background:#05080f;border:1px solid var(--border);border-radius:14px;overflow:hidden;aspect-ratio:9/16;width:100%}
-  @media(max-width:960px){.preview-box{max-width:360px;margin:0 auto}}
-  .preview-box iframe{width:100%;height:100%;border:0;display:block;background:#050a18}
+  .player-wrap{background:#05080f;border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .player-wrap:fullscreen{width:100vw;height:100vh;border:0;border-radius:0;background:#000}
+  .player-stage{position:relative;width:100%;aspect-ratio:9/16;background:#050a18;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center}
+  .player-wrap:fullscreen .player-stage{aspect-ratio:auto;height:calc(100vh - 96px)}
+  .frame-host{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+  .frame-host iframe{width:100%;height:100%;border:0;display:block;background:#050a18}
+  .click-overlay{position:absolute;inset:0;z-index:5;cursor:pointer}
+  @media(max-width:960px){.player-wrap{max-width:360px;margin:0 auto}}
+  .player-controls{background:#0d131d;border-top:1px solid var(--border);padding:10px 12px;display:flex;flex-direction:column;gap:8px;z-index:10}
+  .seek-row{position:relative;display:flex;align-items:center;width:100%;height:22px}
+  #seekBar{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:#58a6ff;cursor:pointer;height:20px}
+  .ctrl-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .ctrl-row .btn{padding:6px 10px;font-size:12px}
+  .time-readout{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#d2dde8}
+  .vol-group{display:flex;align-items:center;gap:6px;margin-left:auto}
+  #volSlider{width:70px;padding:0;border:0;background:transparent;accent-color:#58a6ff;cursor:pointer}
+  .vol-pct{font-size:11px;color:var(--muted);min-width:34px;text-align:right}
   .preview-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);font-size:13px;line-height:1.5;pointer-events:none;background:#050a18}
   .preview-empty strong{color:var(--text);font-size:14px;margin-bottom:6px}
   .dl-box{margin-top:12px;display:none;background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.45);border-radius:10px;padding:12px}
@@ -194,12 +208,34 @@
   </div>
 
   <div class="preview-sticky">
-    <div class="preview-box">
-      <div class="preview-empty" id="previewEmpty">
-        <strong>Previsualització (9:16)</strong>
-        <span>Enganxa o arrossega un fitxer <code>short.html</code> i prem <b>Preview (Vídeo + Àudio)</b>.</span>
+    <div class="player-wrap" id="playerWrap">
+      <div class="player-stage" id="playerStage">
+        <div class="frame-host" id="frameHost">
+          <iframe id="prevFrame" title="Previsualització del Short"></iframe>
+        </div>
+        <div class="click-overlay" id="clickOverlay" title="Clic: Play/Pausa · Doble clic: Pantalla completa"></div>
+        <div class="preview-empty" id="previewEmpty">
+          <strong>Previsualització (9:16)</strong>
+          <span>Enganxa o arrossega un fitxer <code>short.html</code> i prem <b>Preview (Vídeo + Àudio)</b>.</span>
+        </div>
       </div>
-      <iframe id="prevFrame" title="Previsualització del Short"></iframe>
+      <div class="player-controls">
+        <div class="seek-row">
+          <input type="range" id="seekBar" min="0" max="1000" step="1" value="0" disabled />
+        </div>
+        <div class="ctrl-row">
+          <button class="btn" id="playPauseBtn" disabled>▶️ Play</button>
+          <button class="btn" id="back5Btn" disabled>-5s</button>
+          <button class="btn" id="fwd5Btn" disabled>+5s</button>
+          <span class="time-readout" id="timeReadout">00:00.0 / 00:00.0</span>
+          <div class="vol-group">
+            <button class="btn" id="muteBtn" title="Silenciar / Activar so">🔊</button>
+            <input type="range" id="volSlider" min="0" max="1.5" step="0.02" value="1" title="Volum de previsualització" />
+            <span class="vol-pct" id="volPct">100%</span>
+            <button class="btn" id="fsBtn" title="Pantalla completa">⛶</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -418,6 +454,7 @@ el('clearVoiceBtn').onclick = () => {
 
 el('resetWorkBtn').onclick = () => {
   stopLiveAudio();
+  resetPreviewPlayer();
   codeEl.value = ''; sfxEl.value = DEFAULT_SFX; tsOut.value = ''; tsOut.style.display = 'none';
   el('copyTsBtn').style.display = 'none'; durBadge.style.display = 'none';
   lsSet('ss_html', ''); lsSet('ss_sfx', DEFAULT_SFX); lsSet('ss_ts', '');
@@ -898,21 +935,207 @@ window.addEventListener('message', e => {
   }
 });
 
+// =================== PREVIEW PLAYER (barra de progrés, play/pausa, seek) ===================
+let previewTotalDur = 0;
+let previewCurrentTime = 0;
+let previewIsPlaying = false;
+let previewAudioBuf = null;
+let previewCtx = null;
+let previewSrc = null;
+let previewGain = null;
+let previewRaf = null;
+let playStartPerf = 0;
+let playStartCtx = 0;
+let playOffset = 0;
+let isMuted = false;
+
+function fmtTime(sec) {
+  sec = Math.max(0, sec || 0);
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+
+function setPreviewControlsEnabled(on) {
+  el('seekBar').disabled = !on;
+  el('playPauseBtn').disabled = !on;
+  el('back5Btn').disabled = !on;
+  el('fwd5Btn').disabled = !on;
+}
+
+function resetPreviewPlayer() {
+  pausePlayback();
+  resetPreviewAudio();
+  previewTotalDur = 0;
+  previewCurrentTime = 0;
+  setPreviewControlsEnabled(false);
+  el('seekBar').value = 0;
+  el('timeReadout').textContent = '00:00.0 / 00:00.0';
+}
+
+function stopPreviewAudioOnly() {
+  if (previewSrc) { try { previewSrc.onended = null; previewSrc.stop(); } catch {} previewSrc = null; }
+}
+
+function resetPreviewAudio() {
+  stopPreviewAudioOnly();
+  previewAudioBuf = null;
+  if (previewCtx) { try { previewCtx.close(); } catch {} previewCtx = null; previewGain = null; }
+}
+
+function updateVolumeUI() {
+  const v = isMuted ? 0 : parseFloat(el('volSlider').value);
+  el('muteBtn').textContent = v === 0 ? '🔇' : '🔊';
+  el('volPct').textContent = Math.round(v * 100) + '%';
+  if (previewGain && previewCtx) previewGain.gain.setValueAtTime(v, previewCtx.currentTime);
+}
+
+function stepPreviewFrame(t) {
+  try {
+    const win = prevFrame.contentWindow;
+    if (win && typeof win.__stepFrame === 'function') win.__stepFrame(t);
+  } catch {}
+}
+
+function renderPreviewFrameAt(t) {
+  if (!previewTotalDur) return;
+  t = Math.max(0, Math.min(previewTotalDur, t));
+  previewCurrentTime = t;
+  stepPreviewFrame(t);
+  el('seekBar').value = Math.round((t / previewTotalDur) * 1000);
+  el('timeReadout').textContent = fmtTime(t) + ' / ' + fmtTime(previewTotalDur);
+}
+
+function ensurePreviewAudio() {
+  if (previewAudioBuf && previewCtx) return true;
+  let mixed = null;
+  try { mixed = buildAudioMix(previewTotalDur); } catch (e) { showErr(e.message); return false; }
+  if (!mixed) return false;
+  previewCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: mixed.sr });
+  previewGain = previewCtx.createGain();
+  previewGain.connect(previewCtx.destination);
+  previewAudioBuf = previewCtx.createBuffer(1, mixed.samples.length, mixed.sr);
+  previewAudioBuf.copyToChannel(mixed.samples, 0);
+  updateVolumeUI();
+  return true;
+}
+
+function startPlaybackFrom(sec) {
+  if (!previewTotalDur) return;
+  if (sec >= previewTotalDur - 0.02) sec = 0;
+  stopPreviewAudioOnly();
+  const hasAudio = ensurePreviewAudio();
+  previewCurrentTime = sec;
+  playOffset = sec;
+
+  if (hasAudio) {
+    if (previewCtx.state === 'suspended') previewCtx.resume().catch(() => {});
+    previewSrc = previewCtx.createBufferSource();
+    previewSrc.buffer = previewAudioBuf;
+    previewSrc.connect(previewGain);
+    playStartCtx = previewCtx.currentTime;
+    try { previewSrc.start(0, Math.min(sec, previewTotalDur)); } catch {}
+  }
+  playStartPerf = performance.now();
+  previewIsPlaying = true;
+  el('playPauseBtn').textContent = '⏸️ Pausa';
+
+  const tick = () => {
+    if (!previewIsPlaying) return;
+    const elapsed = (hasAudio && previewCtx && previewCtx.state === 'running')
+      ? (previewCtx.currentTime - playStartCtx)
+      : ((performance.now() - playStartPerf) / 1000);
+    const nowT = playOffset + elapsed;
+    if (nowT >= previewTotalDur) {
+      renderPreviewFrameAt(previewTotalDur);
+      previewIsPlaying = false;
+      stopPreviewAudioOnly();
+      el('playPauseBtn').textContent = '▶️ Play';
+      return;
+    }
+    renderPreviewFrameAt(nowT);
+    previewRaf = requestAnimationFrame(tick);
+  };
+  if (previewRaf) cancelAnimationFrame(previewRaf);
+  previewRaf = requestAnimationFrame(tick);
+}
+
+function pausePlayback() {
+  previewIsPlaying = false;
+  if (previewRaf) { cancelAnimationFrame(previewRaf); previewRaf = null; }
+  stopPreviewAudioOnly();
+  el('playPauseBtn').textContent = '▶️ Play';
+}
+
+function togglePlayPause() {
+  if (!previewTotalDur) return;
+  if (previewIsPlaying) pausePlayback();
+  else startPlaybackFrom(previewCurrentTime);
+}
+
+function toggleFullscreen() {
+  const wrap = el('playerWrap');
+  if (!document.fullscreenElement) {
+    (wrap.requestFullscreen || wrap.webkitRequestFullscreen).call(wrap);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+}
+
+el('playPauseBtn').onclick = togglePlayPause;
+el('clickOverlay').onclick = togglePlayPause;
+el('clickOverlay').ondblclick = toggleFullscreen;
+el('fsBtn').onclick = toggleFullscreen;
+el('volSlider').oninput = () => { if (isMuted && parseFloat(el('volSlider').value) > 0) isMuted = false; updateVolumeUI(); };
+el('muteBtn').onclick = () => { isMuted = !isMuted; updateVolumeUI(); };
+el('back5Btn').onclick = () => {
+  const nt = Math.max(0, previewCurrentTime - 5);
+  if (previewIsPlaying) startPlaybackFrom(nt); else renderPreviewFrameAt(nt);
+};
+el('fwd5Btn').onclick = () => {
+  const nt = Math.min(previewTotalDur, previewCurrentTime + 5);
+  if (previewIsPlaying) startPlaybackFrom(nt); else renderPreviewFrameAt(nt);
+};
+
+let wasPlayingBeforeScrub = false;
+el('seekBar').addEventListener('pointerdown', () => {
+  wasPlayingBeforeScrub = previewIsPlaying;
+  if (previewIsPlaying) pausePlayback();
+});
+el('seekBar').addEventListener('input', () => {
+  if (!previewTotalDur) return;
+  renderPreviewFrameAt((parseFloat(el('seekBar').value) / 1000) * previewTotalDur);
+});
+el('seekBar').addEventListener('change', () => {
+  if (!previewTotalDur) return;
+  const nt = (parseFloat(el('seekBar').value) / 1000) * previewTotalDur;
+  if (wasPlayingBeforeScrub) { wasPlayingBeforeScrub = false; startPlaybackFrom(nt); }
+  else renderPreviewFrameAt(nt);
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName)) {
+    if (previewTotalDur) { e.preventDefault(); togglePlayPause(); }
+  }
+});
+
+updateVolumeUI();
+
 function runPreview(withAudio = true) {
   showErr('');
   stopLiveAudio();
+  resetPreviewPlayer();
   const html = codeEl.value.trim();
   if (!html) {
     el('previewEmpty').style.display = 'flex';
     if (withAudio) showErr('Enganxa o arrossega primer el fitxer short.html (amb un <canvas>).');
     return;
   }
-  const dur = Math.max(1, Math.min(120, parseFloat(durEl.value) || 15));
   el('previewEmpty').style.display = 'none';
 
   const wrappedHtml = /<head[^>]*>/i.test(html)
-    ? html.replace(/<head[^>]*>/i, m => m + '\n' + PREVIEW_ERR_SHIM)
-    : PREVIEW_ERR_SHIM + '\n' + html;
+    ? html.replace(/<head[^>]*>/i, m => m + '\n' + PREVIEW_ERR_SHIM + '\n' + SHIM)
+    : PREVIEW_ERR_SHIM + '\n' + SHIM + '\n' + html;
 
   prevFrame.onload = () => {
     try {
@@ -921,8 +1144,22 @@ function runPreview(withAudio = true) {
         showErr("No s'ha trobat cap <canvas> en aquest HTML.");
         return;
       }
-      if (withAudio) {
-        try { playMixedAudio(dur); } catch (e) { showErr(e.message); }
+      previewTotalDur = Math.max(1, Math.min(120, parseFloat(durEl.value) || 15));
+      setPreviewControlsEnabled(true);
+      renderPreviewFrameAt(0);
+
+      let started = false;
+      const begin = () => {
+        if (started) return;
+        started = true;
+        if (withAudio) {
+          try { startPlaybackFrom(0); } catch (e) { showErr(e.message); }
+        }
+      };
+      if (doc.fonts && doc.fonts.ready) {
+        Promise.race([doc.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(begin, begin);
+      } else {
+        begin();
       }
     } catch (err) {
       showErr('Error al Preview: ' + err.message);
@@ -1006,6 +1243,7 @@ async function pickAudioSampleRate() {
 el('exportBtn').onclick = async () => {
   showErr('');
   stopLiveAudio();
+  pausePlayback();
   el('dlBox').style.display = 'none';
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     return showErr('Cal Chrome o Edge d\'escriptori (WebCodecs).');
