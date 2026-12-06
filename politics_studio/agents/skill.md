@@ -89,15 +89,39 @@ Rules:
 
 ### Deliver an image manifest first (mandatory)
 
-You never see the user's photos; you only write code that reserves keys. Before the first `short.html`, print this table (one row per key you actually draw, max 12) so the user knows **what to drop and in which order** in Pas 0:
+You never see the user's photos; you only write code that reserves keys. Before the first `short.html`, print this table (one row per key you actually draw, max 12) so the user knows **what to drop and how big it will be on screen** in Pas 0:
 
 | upload order | key | what it must show | shape | credit | appears at | role in frame |
 |---|---|---|---|---|---|---|
 | 1 | `img1` | official portrait of X, neutral background | 3:4 portrait | Wikimedia Commons, CC-BY | 4.2–9.0 s | framed insert, character points at it |
 | 2 | `img2` | newspaper front page with the headline | 16:9 | own screenshot | 12.5 s | screen on the set |
 
+The table above is for reading; what gets pasted into the studio is **JSON**. Deliver it before the first `short.html`, with `w` and `h` = the exact size the image will have in the video:
+
+```json
+{
+  "images": [
+    { "key": "img1", "title": "official portrait of X, neutral background", "note": "enters from the right, the character points at it", "w": 560, "h": 620, "fit": "cover", "credit": "Wikimedia Commons · CC BY-SA 4.0" },
+    { "key": "img2", "title": "newspaper front page with the headline", "note": "screen on the set, 12.5 s", "w": 520, "h": 300, "fit": "cover", "credit": "own screenshot" }
+  ]
+}
+```
+
+In **Pas 0 → Aplicar fitxa** every entry becomes a box of `w`×`h` (its real aspect in the frame) labelled with the title: the user drops the photo in, drags it to frame it and zooms. The studio stores `fx`, `fy` and `zoom`, and the bridge applies them inside `drawRealImage`: **`x`/`y` never change**, only the crop.
+
+| field | required | what it is |
+|---|---|---|
+| `key` | yes | `img1`…`img12`, the same one you pass to `drawRealImage` |
+| `title` | yes | 4–8 words: what the photo must show |
+| `note` | no | what it is for in the scene (one line: where and when) |
+| `w`, `h` | yes | size in px **inside the video** (1080×1920) |
+| `fit` | no | `cover` (crops, default) or `contain` |
+| `credit` | yes | literal text burned onto the image |
+
 Manifest rules:
-- **Upload order is the key.** The first file dropped becomes `img1`, the second `img2`, up to 12. If the user drops them in another order the photos land in the wrong slots: say so.
+- **`key` and size must match the code.** If `drawRealImage` draws `img1` at `560×620`, the manifest says `560×620`. A manifest that disagrees with the code is worse than none.
+- **Never put `x`/`y` in it:** position belongs to the code, the manifest only describes the window.
+- **With no manifest, upload order rules:** the first file becomes `img1`, the second `img2`. With a manifest, the `key` rules.
 - One row = one photo. If a shot does not exist yet, still list it with the recommended source (official portrait, Wikimedia Commons) and mark it **missing**.
 - Never invent a key you do not draw, and never draw a key that is not in the manifest. No photos needed? Write **No images** and do not call `drawRealImage`.
 - Shape follows the frame, because `fit: 'cover'` crops: 3:4 for portraits, 16:9 for screenshots, square for round crops (`radius` = half the side).
@@ -870,7 +894,7 @@ Rules: one `whoosh` per scene change, one `boom`/`horn` per punchline, `tick` fo
 - [ ] Every character uses the verbatim rig + exactly 3 traits from `cast.md`; silhouette passes at 15 %.
 - [ ] Voice comes from `voices.json` (`design` copied into VoiceStudio); no re-description, no real-person clone.
 - [ ] Photos only via `drawRealImage(ctx, key, …)` with `credit: true`; placeholder path tested.
-- [ ] Image manifest delivered before the code (key · photo · upload order · credit · frame).
+- [ ] Image manifest delivered before the code (`key` · title · `w`×`h` · credit, matching the code).
 - [ ] `DURATION` + `data-duration` + `window.__SHORT_DURATION` set; canvas ratio matches the export size.
 - [ ] `renderAt(t)` deterministic, seeded RNG, no `Math.random()`, no external URL.
 - [ ] `sfx.json` with one cue per scene change and per punchline.

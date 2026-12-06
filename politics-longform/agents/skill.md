@@ -140,8 +140,32 @@ El model no veu les fotos de l'usuari: només escriu codi que reserva claus. Per
 | 1 | `img1` | retrat oficial de X, fons neutre | 3:4 vertical | Wikimedia Commons, CC-BY | bloc 3, 4,2–9,0 s | retrat a la dreta, el polític l'assenyala |
 | 2 | `img2` | portada del diari amb el titular | 16:9 | captura pròpia | bloc 3, 12,5 s | pantalla del decorat |
 
+La taula de dalt és per llegir; el que s'enganxa a l'estudi és **JSON**. Entrega'l abans del primer `block_N.html`, amb `w` i `h` = la mida exacta que tindrà la imatge dins del bloc:
+
+```json
+{
+  "images": [
+    { "key": "img1", "title": "Retrat oficial de X, fons neutre", "note": "entra per la dreta, el polític l'assenyala", "w": 560, "h": 620, "fit": "cover", "credit": "Wikimedia Commons · CC BY-SA 4.0" },
+    { "key": "img2", "title": "Portada del diari amb el titular", "note": "pantalla del decorat, bloc 3 a 12,5 s", "w": 520, "h": 300, "fit": "cover", "credit": "captura pròpia" }
+  ]
+}
+```
+
+A **PAS 0 → Aplicar fitxa**, cada entrada es converteix en una caixa de `w`×`h` (l'aspecte real que tindrà dins del bloc) amb el títol a sobre: l'usuari hi posa la foto, l'arrossega per enquadrar-la i fa zoom. L'estudi desa `fx`, `fy` i `zoom`, i el pont ho aplica tot sol dins de `drawRealImage`: **les coordenades `x`/`y` no canvien mai**, només el retall.
+
+| camp | obligatori | què és |
+|---|---|---|
+| `key` | sí | `img1`…`img12`, la mateixa que passaràs a `drawRealImage` |
+| `title` | sí | 4–8 paraules: què ha de mostrar la foto |
+| `note` | no | per a què serveix a l'escena (una línia: on i quan) |
+| `w`, `h` | sí | mida en px **dins del bloc** (1920×1080) |
+| `fit` | no | `cover` (retalla, per defecte) o `contain` |
+| `credit` | sí | text literal que sortirà cremat a la imatge |
+
 Regles de la fitxa:
-- **L'ordre de pujada és la clau.** El primer fitxer que es deixa anar és `img1`, el segon `img2`, i així fins a 12. Si l'usuari puja en un altre ordre, les fotos surten canviades de lloc: digues-ho clarament.
+- **`key` i mida han de coincidir amb el codi.** Si `drawRealImage` dibuixa `img1` a `560×620`, la fitxa diu `560×620`. Una fitxa que no quadra amb el codi és pitjor que no tenir-ne.
+- **No hi posis `x`/`y`:** la posició és del codi, la fitxa només descriu la finestra.
+- **Sense fitxa, l'ordre de pujada mana:** el primer fitxer és `img1`, el segon `img2`. Amb fitxa, mana la `key`.
 - Una fila = una foto. Si la foto encara no existeix, posa-la igualment amb la font recomanada (retrat oficial, Wikimedia Commons) i marca-la com a **falta**.
 - No inventis claus que no dibuixis i no dibuixis claus que no siguin a la fitxa. Si el vídeo no necessita fotos, escriu **Cap imatge** i no cridis `drawRealImage`.
 - El format és el de l'encuadre, perquè `fit: 'cover'` retalla: 3:4 vertical per retrats, 16:9 per captures, quadrat si va rodó (`radius` = meitat del costat).
@@ -176,7 +200,7 @@ Regles de la fitxa:
 - [ ] Tots els blocs tenen el rètol de paròdia.
 - [ ] Cap dada sense verificar presentada com a fet; cap cita inventada amb to de notícia.
 - [ ] Les imatges reals tenen crèdit i no superen el 45 % del frame.
-- [ ] La fitxa d'imatges (§6) s'ha entregat abans del codi: clau, foto, ordre de pujada, crèdit i bloc.
+- [ ] La fitxa d'imatges (§6) s'ha entregat abans del codi: `key`, títol, `w`×`h` i crèdit, amb les mateixes mides que fa servir el codi.
 - [ ] Els personatges són idèntics entre blocs (silueta, cabell, accessori, veu).
 - [ ] Handoff entre blocs provat al reproductor complet.
 - [ ] 5–8 escenes per bloc, cap hold congelat de 3–5 s.

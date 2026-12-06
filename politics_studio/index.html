@@ -75,6 +75,16 @@
   .thumb-k{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#79c0ff;font-weight:700}
   .thumb input{font-size:11px;padding:4px 6px}
   .btn.tiny{padding:3px 7px;font-size:11px;align-self:flex-start}
+  .thumbs{grid-template-columns:repeat(auto-fill,minmax(196px,1fr))}
+  .manifest textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.45;background:#0b1119;color:#d8e2ef;border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical}
+  .slot-canvas{width:100%;height:auto;display:block;border-radius:8px;background:#0b1119;border:1px solid var(--border);cursor:grab;touch-action:none}
+  .slot-canvas:active{cursor:grabbing}
+  .slot-title{font-size:12px;font-weight:700;line-height:1.3;color:#f3ead8}
+  .slot-note{font-size:11px;line-height:1.35;color:var(--muted)}
+  .slot-head{display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .slot-x{border:0;background:transparent;color:#f85149;font-size:13px;cursor:pointer;padding:0 2px;line-height:1}
+  .slot .range{width:100%;margin:0}
+  .slot-meta{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#79c0ff}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.5}
   .voicebox{background:rgba(47,129,247,.06);border:1px solid rgba(47,129,247,.28);border-radius:10px;padding:10px;margin:0 0 12px}
   .voicebox input{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
@@ -113,6 +123,15 @@
         <button class="btn" id="pickImgBtn">Triar imatges</button>
         <button class="btn" id="copyImgSnippetBtn">📋 Copiar crida drawRealImage</button>
         <button class="btn" id="clearImgBtn">Treure totes</button>
+      </div>
+      <div class="manifest">
+        <label for="manifestIn" style="margin-top:12px">Fitxa d'imatges del guió (JSON) — opcional</label>
+        <textarea id="manifestIn" rows="6" spellcheck="false" placeholder='{ "images": [ { "key": "img1", "title": "Retrat oficial de Trump", "note": "el politic l assenyala", "w": 560, "h": 620, "fit": "cover", "credit": "Wikimedia Commons · CC BY-SA 4.0" } ] }'></textarea>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" id="applyManifestBtn">✅ Aplicar fitxa</button>
+          <button class="btn" id="tplManifestBtn">📋 Plantilla</button>
+          <span class="hint" style="margin:0">Cada fila crea una caixa de la mida exacta que tindrà al vídeo: hi arrossega la foto i l'enquadres.</span>
+        </div>
       </div>
       <div id="imgList" class="thumbs"></div>
     </div>
@@ -361,9 +380,17 @@ const IMAGES_HELPER = `
     }
     var iw = im.naturalWidth, ih = im.naturalHeight;
     var fit = opts.fit || 'cover';
-    var sc = fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
+    var foc = (opts.focus && typeof opts.focus === 'object') ? opts.focus : ((IMGS[key] && IMGS[key].focus) || {});
+    var z = foc.zoom > 0 ? foc.zoom : 1;
+    var fx = (foc.fx == null) ? 0.5 : Math.max(0, Math.min(1, foc.fx));
+    var fy = (foc.fy == null) ? 0.5 : Math.max(0, Math.min(1, foc.fy));
+    var sc = (fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)) * z;
     var dw = iw * sc, dh = ih * sc;
-    var dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+    var dx = x + w / 2 - fx * dw, dy = y + h / 2 - fy * dh;
+    if (fit !== 'contain') {
+      dx = dw >= w ? Math.min(x, Math.max(x + w - dw, dx)) : x + (w - dw) / 2;
+      dy = dh >= h ? Math.min(y, Math.max(y + h - dh, dy)) : y + (h - dh) / 2;
+    }
 
     c.save();
     if (r > 0) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.clip(); }
@@ -399,7 +426,10 @@ const IMAGES_HELPER = `
 
 function buildImagesScript() {
   const data = {};
-  Object.keys(IMG_STORE).forEach(k => { data[k] = { src: IMG_STORE[k].src, credit: IMG_STORE[k].credit || '' }; });
+  Object.keys(IMG_STORE).forEach(k => {
+    const r = IMG_STORE[k];
+    data[k] = { src: r.src, credit: r.credit || '', focus: { fx: r.fx == null ? 0.5 : r.fx, fy: r.fy == null ? 0.5 : r.fy, zoom: r.zoom || 1 } };
+  });
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return '<scr' + 'ipt>' + IMAGES_HELPER.replace('__IMAGES_JSON__', json) + '</scr' + 'ipt>';
 }
@@ -438,54 +468,274 @@ function fileToWebp(file) {
   });
 }
 
+function imgFocus(rec) {
+  return { fx: rec.fx == null ? 0.5 : rec.fx, fy: rec.fy == null ? 0.5 : rec.fy, zoom: rec.zoom || 1 };
+}
+
+function frameGeom(iw, ih, w, h, fit, f) {
+  const z = f && f.zoom > 0 ? f.zoom : 1;
+  const sc = (fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)) * z;
+  const dw = iw * sc, dh = ih * sc;
+  let dx = w / 2 - (f ? f.fx : 0.5) * dw, dy = h / 2 - (f ? f.fy : 0.5) * dh;
+  if (fit !== 'contain') {
+    dx = dw >= w ? Math.min(0, Math.max(w - dw, dx)) : (w - dw) / 2;
+    dy = dh >= h ? Math.min(0, Math.max(h - dh, dy)) : (h - dh) / 2;
+  }
+  return { dw, dh, dx, dy };
+}
+
+function slotBox(w, h, max) {
+  const s = Math.min(max / w, max / h);
+  return { pw: Math.max(56, Math.round(w * s)), ph: Math.max(56, Math.round(h * s)) };
+}
+
+function slotCard(k) {
+  const rec = IMG_STORE[k];
+  const w = rec.w || 600, h = rec.h || 600, fit = rec.fit || 'cover';
+  const card = document.createElement('div');
+  card.className = 'thumb slot';
+
+  const head = document.createElement('div');
+  head.className = 'slot-head';
+  const kk = document.createElement('span');
+  kk.className = 'thumb-k';
+  kk.textContent = k;
+  const meta = document.createElement('span');
+  meta.className = 'slot-meta';
+  meta.textContent = w + '×' + h;
+  const x = document.createElement('button');
+  x.className = 'slot-x';
+  x.title = 'Treure aquesta caixa';
+  x.textContent = '✕';
+  x.onclick = () => { delete IMG_STORE[k]; renderImgList(); };
+  head.appendChild(kk); head.appendChild(meta); head.appendChild(x);
+  card.appendChild(head);
+
+  if (rec.title || rec.note) {
+    const t = document.createElement('div');
+    t.className = 'slot-title';
+    t.textContent = rec.title || k;
+    card.appendChild(t);
+    if (rec.note) {
+      const n = document.createElement('div');
+      n.className = 'slot-note';
+      n.textContent = rec.note;
+      card.appendChild(n);
+    }
+  }
+
+  const g = slotBox(w, h, 210);
+  const cv = document.createElement('canvas');
+  cv.width = g.pw; cv.height = g.ph;
+  cv.className = 'slot-canvas';
+  cv.title = 'Arrossega per enquadrar · roda la roda per fer zoom';
+  card.appendChild(cv);
+
+  const img = new Image();
+  let geom = null;
+  function redraw() {
+    const cx = cv.getContext('2d');
+    cx.clearRect(0, 0, g.pw, g.ph);
+    cx.fillStyle = '#0b1119';
+    cx.fillRect(0, 0, g.pw, g.ph);
+    if (rec.src && img.complete && img.naturalWidth) {
+      geom = frameGeom(img.naturalWidth, img.naturalHeight, g.pw, g.ph, fit, imgFocus(rec));
+      cx.drawImage(img, geom.dx, geom.dy, geom.dw, geom.dh);
+    } else {
+      geom = null;
+      cx.strokeStyle = '#ffc94a';
+      cx.lineWidth = 2;
+      cx.setLineDash([7, 6]);
+      cx.strokeRect(4, 4, g.pw - 8, g.ph - 8);
+      cx.setLineDash([]);
+      cx.fillStyle = '#ffc94a';
+      cx.textAlign = 'center';
+      cx.textBaseline = 'middle';
+      cx.font = '700 13px Figtree, system-ui, sans-serif';
+      cx.fillText(k, g.pw / 2, g.ph / 2 - 9);
+      cx.font = '500 11px Figtree, system-ui, sans-serif';
+      cx.fillStyle = '#9fb0c3';
+      cx.fillText(w + '×' + h + ' al vídeo', g.pw / 2, g.ph / 2 + 12);
+    }
+    cx.strokeStyle = 'rgba(255,255,255,0.16)';
+    cx.lineWidth = 1;
+    cx.setLineDash([4, 4]);
+    cx.strokeRect(0.5, 0.5, g.pw - 1, g.ph - 1);
+    cx.setLineDash([]);
+  }
+  cv._redraw = redraw;
+  if (rec.src) { img.onload = redraw; img.src = rec.src; }
+  redraw();
+
+  let drag = null;
+  const local = e => {
+    const sx = cv.width / (cv.clientWidth || cv.width);
+    const sy = cv.height / (cv.clientHeight || cv.height);
+    return { x: e.offsetX * sx, y: e.offsetY * sy };
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (!geom) return;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    const p = local(e);
+    const f = imgFocus(rec);
+    drag = { x: p.x, y: p.y, fx: f.fx, fy: f.fy };
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag || !geom) return;
+    const p = local(e);
+    rec.fx = Math.max(0, Math.min(1, drag.fx - (p.x - drag.x) / geom.dw));
+    rec.fy = Math.max(0, Math.min(1, drag.fy - (p.y - drag.y) / geom.dh));
+    redraw();
+  });
+  const stopDrag = () => { drag = null; };
+  cv.addEventListener('pointerup', stopDrag);
+  cv.addEventListener('pointercancel', stopDrag);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    setZoom((imgFocus(rec).zoom || 1) * (e.deltaY > 0 ? 0.94 : 1.06));
+  }, { passive: false });
+
+  const zoom = document.createElement('input');
+  zoom.type = 'range';
+  zoom.className = 'range';
+  zoom.min = '1'; zoom.max = '3'; zoom.step = '0.02';
+  zoom.value = String(imgFocus(rec).zoom || 1);
+  function setZoom(v) {
+    rec.zoom = Math.max(1, Math.min(3, Math.round(v * 100) / 100));
+    zoom.value = String(rec.zoom);
+    redraw();
+  }
+  zoom.oninput = () => setZoom(Number(zoom.value));
+  card.appendChild(zoom);
+
+  const inp = document.createElement('input');
+  inp.placeholder = 'crèdit / font';
+  inp.value = rec.credit || '';
+  inp.oninput = () => { rec.credit = inp.value; };
+  card.appendChild(inp);
+
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.style.marginTop = '0';
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = 'image/*';
+  file.style.display = 'none';
+  file.onchange = e => { addImageFiles(e.target.files, k); e.target.value = ''; };
+  const pick = document.createElement('button');
+  pick.className = 'btn tiny';
+  pick.textContent = rec.src ? '🔄 Canviar foto' : '📁 Posar foto';
+  pick.onclick = () => file.click();
+  row.appendChild(pick);
+  row.appendChild(file);
+  if (rec.src) {
+    const clr = document.createElement('button');
+    clr.className = 'btn tiny';
+    clr.textContent = '🗑 Buidar';
+    clr.onclick = () => { rec.src = ''; rec.fx = 0.5; rec.fy = 0.5; rec.zoom = 1; renderImgList(); };
+    row.appendChild(clr);
+  }
+  card.appendChild(row);
+  return card;
+}
+
 function renderImgList() {
   const box = el('imgList');
   if (!box) return;
   const keys = Object.keys(IMG_STORE);
   const cnt = el('imgCount');
-  if (cnt) cnt.textContent = keys.length ? keys.length + ' imatge(s) a punt' : 'cap imatge';
+  if (cnt) {
+    const filled = keys.filter(k => IMG_STORE[k].src).length;
+    cnt.textContent = !keys.length ? 'cap imatge' : (filled + ' de ' + keys.length + ' foto(s)');
+  }
   box.innerHTML = '';
   if (!keys.length) {
     const h = document.createElement('div');
     h.className = 'hint';
-    h.textContent = 'Encara no hi ha cap imatge. Les que posis s\'incrusten soles al preview i a l\'export.';
+    h.textContent = 'Encara no hi ha cap imatge. Enganxa la fitxa JSON del guió (o arrossega fotos): cada foto es converteix en una caixa amb la mida que tindrà dins del vídeo.';
     box.appendChild(h);
     return;
   }
-  keys.forEach(k => {
-    const rec = IMG_STORE[k];
-    const wrap = document.createElement('div');
-    wrap.className = 'thumb';
-    const img = document.createElement('img');
-    img.alt = k;
-    img.src = rec.src;
-    const lab = document.createElement('div');
-    lab.className = 'thumb-k';
-    lab.textContent = k;
-    const inp = document.createElement('input');
-    inp.placeholder = 'crèdit / font';
-    inp.value = rec.credit || '';
-    inp.oninput = () => { rec.credit = inp.value; };
-    const del = document.createElement('button');
-    del.className = 'btn tiny';
-    del.textContent = '✕ treure';
-    del.onclick = () => { delete IMG_STORE[k]; renderImgList(); };
-    wrap.appendChild(img); wrap.appendChild(lab); wrap.appendChild(inp); wrap.appendChild(del);
-    box.appendChild(wrap);
+  keys.forEach(k => box.appendChild(slotCard(k)));
+}
+
+function parseManifest(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { throw new Error('JSON no vàlid: ' + e.message); }
+  const list = Array.isArray(data) ? data : (data && (data.images || data.imatges || data.fotos || data.slots));
+  if (!Array.isArray(list)) throw new Error('Cal { "images": [ … ] } o una llista d\'imatges.');
+  return list.slice(0, 12).map((it, i) => {
+    const o = it || {};
+    let key = String(o.key || o.id || '').trim();
+    if (!/^img\d+$/.test(key)) key = 'img' + (i + 1);
+    const w = Math.max(40, Math.round(Number(o.w || o.width || 600) || 600));
+    const h = Math.max(40, Math.round(Number(o.h || o.height || 600) || 600));
+    return {
+      key, w, h,
+      title: String(o.title || o.titulo || o.títol || o.caption || '').slice(0, 90),
+      note: String(o.note || o.nota || o.description || o.descripcio || o.descripció || '').slice(0, 180),
+      fit: o.fit === 'contain' ? 'contain' : 'cover',
+      credit: String(o.credit || o.credito || o.crèdit || o.source || o.font || '').slice(0, 80)
+    };
   });
 }
 
-async function addImageFiles(files) {
+function applyManifest(list) {
+  const old = Object.assign({}, IMG_STORE);
+  const next = {};
+  list.forEach((it, i) => {
+    let k = it.key;
+    if (next[k]) { let n = i + 1; while (next['img' + n]) n += 1; k = 'img' + n; }
+    const prev = old[k] || {};
+    next[k] = {
+      src: prev.src || '',
+      credit: it.credit || prev.credit || '',
+      title: it.title,
+      note: it.note,
+      w: it.w, h: it.h, fit: it.fit,
+      fx: prev.fx == null ? 0.5 : prev.fx,
+      fy: prev.fy == null ? 0.5 : prev.fy,
+      zoom: prev.zoom || 1
+    };
+  });
+  Object.keys(IMG_STORE).forEach(k => delete IMG_STORE[k]);
+  Object.assign(IMG_STORE, next);
+  imgSeq = Object.keys(IMG_STORE).reduce((m, k) => Math.max(m, parseInt(k.replace(/\D/g, ''), 10) || 0), 0);
+  renderImgList();
+}
+
+const MANIFEST_TPL = {
+  images: [
+    { key: 'img1', title: 'Retrat oficial de Trump', note: 'entra per la dreta i el personatge l assenyala', w: 560, h: 620, fit: 'cover', credit: 'Wikimedia Commons · CC BY-SA 4.0' },
+    { key: 'img2', title: 'Portada del diari amb el titular', note: 'pantalla del decorat', w: 520, h: 300, fit: 'cover', credit: 'captura pròpia' }
+  ]
+};
+
+async function addImageFiles(files, onlyKey) {
   const list = Array.from(files || []).filter(f => /^image\//.test(f.type));
   for (const f of list) {
-    if (Object.keys(IMG_STORE).length >= 12) { showErr('Màxim 12 imatges per vídeo.'); break; }
     try {
       const src = await fileToWebp(f);
-      imgSeq += 1;
-      IMG_STORE['img' + imgSeq] = { src, credit: f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 40) };
-      renderImgList();
+      let key = onlyKey;
+      if (key && !IMG_STORE[key]) {
+        IMG_STORE[key] = { src: '', credit: '', w: 600, h: 600, fit: 'cover', fx: 0.5, fy: 0.5, zoom: 1 };
+      }
+      if (!key) {
+        key = Object.keys(IMG_STORE).filter(k => !IMG_STORE[k].src)[0];
+        if (!key) {
+          if (Object.keys(IMG_STORE).length >= 12) { showErr('Màxim 12 imatges per vídeo.'); break; }
+          imgSeq += 1;
+          key = 'img' + imgSeq;
+          IMG_STORE[key] = { src: '', credit: '', w: 600, h: 600, fit: 'cover', fx: 0.5, fy: 0.5, zoom: 1 };
+        }
+      }
+      const rec = IMG_STORE[key];
+      rec.src = src;
+      if (!rec.credit) rec.credit = f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 40);
     } catch (_) { showErr('No s\'ha pogut llegir la imatge: ' + f.name); }
   }
+  renderImgList();
 }
 
 if (el('imgDrop')) {
@@ -498,7 +748,7 @@ if (el('imgDrop')) {
     const k0 = keys[0] || 'img1';
     const txt = '// Imatges reals exposades pel studio: window.__IMAGES = { ' + (keys.join(', ') || 'img1') + ': { src, credit } }\n' +
       '// Dibuixa-les així dins de renderAt(t):\n' +
-      "drawRealImage(ctx, '" + k0 + "', 190, 640, 700, 520, { fit: 'cover', radius: 26, stroke: true, credit: true });\n" +
+      "drawRealImage(ctx, '" + k0 + "', 190, 640, " + ((IMG_STORE[k0] && IMG_STORE[k0].w) || 700) + ", " + ((IMG_STORE[k0] && IMG_STORE[k0].h) || 520) + ", { fit: 'cover', radius: 26, stroke: true, credit: true });\n" +
       '// Si la imatge no hi és, dibuixa un marc groc amb el nom: el vídeo no es trenca mai.';
     try { await navigator.clipboard.writeText(txt); el('copyImgSnippetBtn').textContent = '✓ Copiat!'; } catch (_) {}
     setTimeout(() => { el('copyImgSnippetBtn').textContent = '📋 Copiar crida drawRealImage'; }, 2000);
@@ -506,6 +756,20 @@ if (el('imgDrop')) {
   ['dragenter', 'dragover'].forEach(ev => el('imgDrop').addEventListener(ev, e => { e.preventDefault(); }));
   el('imgDrop').addEventListener('drop', e => { e.preventDefault(); addImageFiles(e.dataTransfer.files); });
   renderImgList();
+}
+
+if (el('applyManifestBtn')) {
+  el('applyManifestBtn').onclick = () => {
+    try {
+      applyManifest(parseManifest(el('manifestIn').value));
+      el('applyManifestBtn').textContent = '✅ Fitxa aplicada';
+    } catch (e) { showErr('Fitxa: ' + e.message); }
+    setTimeout(() => { el('applyManifestBtn').textContent = '✅ Aplicar fitxa'; }, 1800);
+  };
+  el('tplManifestBtn').onclick = () => {
+    el('manifestIn').value = JSON.stringify(MANIFEST_TPL, null, 2);
+    try { el('manifestIn').focus(); el('manifestIn').select(); } catch (_) {}
+  };
 }
 
 // =================== VEUS: CATÀLEG DELS PERSONATGES ===================
