@@ -106,7 +106,7 @@ Si necessites una veu molt concreta: **grava't tu** fent la teva imitació (10 s
 1. Escriu el guió (ES o EN, **mai català**).
 2. Genera'l amb la veu del personatge (una línia per personatge si n'hi ha més d'un).
 3. Exporta **WAV o MP3, mono**.
-4. Arrossega'l a **PAS 1** de `politics_studio/index.html` → **Extreure Timestamps (Whisper AI)** → **Copiar timestamps.json**.
+4. Arrossega'l a **PAS 1** de `politics-longform/index.html` (un àudio per bloc, ~30 s) → **Transcriure Tots els Àudios (Whisper AI)** → **Copiar Transcripció Completa**.
 5. Enganxa el JSON al xat perquè es generi l'animació.
 
 ---

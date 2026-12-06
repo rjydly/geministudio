@@ -1,7 +1,7 @@
 {
   "_meta": {
     "version": 1,
-    "purpose": "Voice-only catalogue for politics_studio. One voice per character, defined ONCE here and never re-described per video.",
+    "purpose": "Voice-only catalogue shared by politics_studio (9:16) and politics-longform (16:9). One voice per character, defined ONCE here and never re-described per video.",
     "engines": {
       "omnivoice": {
         "app": "VoiceStudio (local, Windows/macOS/Linux, no account, no API key)",
