@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "version": 1,
+    "version": 2,
     "purpose": "Voice-only catalogue for politics_studio. One voice per character, defined ONCE here and never re-described per video.",
     "engines": {
       "omnivoice": {
@@ -17,7 +17,7 @@
       },
       "voxcpm2": {
         "app": "VoiceStudio -> Model Catalogue -> VoxCPM2 -> Install (one click)",
-        "how_to_describe": "Free-text description in one sentence, passed to the native (description)text format. 30 languages including Spanish. 48 kHz output.",
+        "how_to_describe": "Free-text description passed to the native (description)text format. Accepts several clauses, not just one sentence. 30 languages including Spanish. 48 kHz output.",
         "license": "Terms unresolved in the VoiceStudio catalogue. Check before monetising."
       },
       "piper": {
@@ -26,9 +26,22 @@
         "license": "Models MIT/CC-BY per voice."
       }
     },
+    "schema": {
+      "design": "Compact comma-separated attributes for OmniVoice Voice Design. Fixed vocabulary, do not invent words.",
+      "design_voxcpm2": "Rich free-text prompt for VoxCPM2 voice design. Works in English too, so it is the better prompt whenever VoxCPM2 is installed.",
+      "voice": "Physical profile: summary, timbre, pitch_hz, pace_wpm, articulation, breath, dynamics, pauses, emotion, recording.",
+      "prosody": "Rules the actor must follow line by line (where to stress, where to stop, where to drop).",
+      "signature": "Fillers and catchphrases to sprinkle, in the character's own language.",
+      "avoid": "Failure modes that make the voice generic or wrong.",
+      "tone_notes": "What the delivery conveys emotionally.",
+      "sample_text": "10-15 s sample used to lock the timbre (export it as WAV, then reuse it as reference clip).",
+      "sample_lines": "Three calibration lines: neutral, peak, final beat."
+    },
+    "how_to_use": "1) Copy `design` into OmniVoice 'By design'. 2) Or copy `design_voxcpm2` into VoxCPM2 'By design'. 3) Then read prosody/signature/avoid before writing the script, so the lines are written for that delivery. 4) Generate `sample_text`, export WAV, and reuse it as reference clip to lock the timbre.",
     "stability_rule": "A designed voice drifts a little between generations. To lock it: export one 10-15 s sample after designing, then use that sample as the reference clip for every later generation (clone your own synthetic sample). Never clone a real person's voice.",
     "no_cloning_of_real_people": true,
-    "disclosure_required": "Every video with a synthetic voice must carry the on-screen label PARODIA · voz generada por IA / PARODY · AI-generated voice."
+    "disclosure_required": "Every video with a synthetic voice must carry the on-screen label PARODIA · voz generada por IA / PARODY · AI-generated voice.",
+    "accent_note": "Accents here are characterisation, not imitation: no line is copied from a real recording and no real voice is cloned."
   },
   "voices": [
     {
@@ -38,9 +51,35 @@
       "lang": "en-US",
       "engine": "omnivoice",
       "design": "male, elderly, low pitch, american accent",
-      "design_alt_voxcpm2": "an older American man in his late seventies, gravelly raspy voice, blustery and boastful delivery, strong New York accent",
+      "design_voxcpm2": "an older American man in his late seventies, gravelly low voice with a slight nasal pinch, front-of-mouth consonants and chest resonance, loud blustery delivery that starts every clause strong and lets the ending drop into a mumble, short punchy fragments of four to seven words, an audible intake of breath before each boast, strong New York accent, never doubt in the voice, only conviction and occasional wounded indignation",
+      "voice": {
+        "summary": "Miting: entra fort, s'ho creu del tot, i deixa caure el final com si acabés de pensar una cosa millor.",
+        "timbre": "Greu i rascat, ressonància de pit, nas pinçat a les vocals llargues. Poc aire, molta pressió.",
+        "pitch_hz": "85–115 Hz de base; pics a 135–150 Hz a les llistes i als superlatius.",
+        "pace_wpm": "95–120, amb aturades freqüents que tallen el discurs en fragments.",
+        "articulation": "Consonants finals suaus, 'gonna' i 'wanna', síl·labes inicials allargades, vocals obertes i planes.",
+        "breath": "Aspiració audible abans de cada superlativo; la respiració forma part del ritme.",
+        "dynamics": "Fort→fluix dins de la mateixa frase. Mai un volum estable: o empeny o deixa caure.",
+        "pauses": "1 s abans del remat; micro-pauses entre fragments; pausa llarga quan vol que riguis.",
+        "emotion": "Convençut, ofès a estones, mai dubitatiu. L'orgull és el motor.",
+        "recording": "Com un míting en un pavelló: veu propera, sala gran amb cua curta, lleuger eco."
+      },
+      "prosody": [
+        "Cada clàusula comença fort i acaba en un murmuri.",
+        "Repeteix l'adjectiu dues vegades ('huge, huge', 'tremendous, tremendous').",
+        "Fragments de 4–7 paraules; cap frase llarga ni subordinada.",
+        "A la llista de tres coses, puja a cada element i baixa al tag final ('believe me').",
+        "S'interromp a si mateix i reprèn amb una idea millor, no amb una correcció."
+      ],
+      "signature": ["believe me", "tremendous", "many people are saying", "nobody has ever seen anything like this", "we're gonna", "frankly"],
+      "avoid": ["to educat i polit", "ritme constant i monòton", "ironia fina: aquí la gràcia és que no n'hi ha", "veu greu de narrador de documental"],
+      "tone_notes": "Fragments curts, superlativos apilats, s'interromp a si mateix, acaba amb un tag. Puja al començament de la clàusula i cau al final. Mai explica el gag: el diu com si fos cert.",
       "sample_text": "Nobody has ever seen anything like this. Believe me. We are gonna make the military great again!",
-      "tone_notes": "Short punchy fragments, superlatives stacked, self-interruption, ends sentences with a tag ('believe me', 'tremendous', 'we'll see'). Loud at the start of a clause, drops at the end."
+      "sample_lines": [
+        "Nobody has ever seen anything like this. Believe me.",
+        "We're gonna win so much you're gonna get tired of winning.",
+        "Tremendous. Tremendous numbers. Many people are saying it."
+      ]
     },
     {
       "id": "musk",
@@ -49,9 +88,35 @@
       "lang": "en-US",
       "engine": "omnivoice",
       "design": "male, middle-aged, low pitch, american accent",
-      "design_alt_voxcpm2": "an American man in his early fifties, flat slightly nasal voice, uneven hesitant delivery, soft South African residue",
+      "design_voxcpm2": "an American man in his early fifties, flat slightly nasal mid-low voice with almost no resonance, uneven hesitant delivery with half-finished sentences and long 'uh' pauses in the middle of a thought, soft South African residue on the vowels, deadpan tone that states an absurd claim as if it were an engineering fact, never angry, always faintly amused by his own idea",
+      "voice": {
+        "summary": "Pensant en veu alta: frase que no acaba, pausa, i una barbaritat dita amb to de cosa òbvia.",
+        "timbre": "Pla, lleugerament nasal, poc rascat, sense ressonància teatral ni pes de pit.",
+        "pitch_hz": "100–125 Hz, amb molt poca variació dins de la frase.",
+        "pace_wpm": "110–140, amb reinicis i 'uh' que allarguen el bloc.",
+        "articulation": "Vocals relaxades, 'r' sud-africana residual, consonants poc marcades, finals de paraula que es mengen.",
+        "breath": "Pauses amb la boca oberta; s'empassa síl·labes quan accelera.",
+        "dynamics": "Volum baix i uniforme; només puja una mica a la conclusió absurda.",
+        "pauses": "0,6–1,2 s al mig de la idea, no al final; el silenci és dubte, no èmfasi.",
+        "emotion": "Divertit, lleugerament sorprès per la seva pròpia idea, mai solemne.",
+        "recording": "Micro de podcast, sala morta, sense reverb: sona a proper i una mica sec."
+      },
+      "prosody": [
+        "Deixa la frase a mitges i reprèn amb 'so, uh'.",
+        "Conclusió absurda en to de constatació tècnica.",
+        "Evita l'èmfasi dramàtic: el gag és la planor.",
+        "Uneix dues idees amb 'obviously' o 'fundamentally'.",
+        "Ritme irregular: una frase llarga, dues curtes, una que no acaba."
+      ],
+      "signature": ["so, uh", "obviously", "it's going to be extremely", "fundamentally", "I think"],
+      "avoid": ["veu profunda i seductora", "èmfasi de predicador", "riure", "accent anglès neutre"],
+      "tone_notes": "Mitges frases, pauses llargues ('uh...'), i de cop una afirmació absurda amb to de cosa òbvia. Mai enfadat; sempre una mica divertit.",
       "sample_text": "So, uh, we are putting a car in orbit. Obviously. It is going to be extremely cool.",
-      "tone_notes": "Half-finished sentences, long pauses ('uh...'), then a deadpan absurd claim. Never angry; always slightly amused."
+      "sample_lines": [
+        "So, uh, we are putting a car in orbit. Obviously.",
+        "The Boring Company is going to dig a tunnel. It's extremely simple.",
+        "This is, fundamentally, a physics problem."
+      ]
     },
     {
       "id": "putin",
@@ -60,9 +125,35 @@
       "lang": "en-US",
       "engine": "omnivoice",
       "design": "male, elderly, low pitch, russian accent",
-      "design_alt_voxcpm2": "an older Russian man in his early seventies, quiet cold voice, very slow deliberate delivery, Russian accent",
+      "design_voxcpm2": "an older Russian man in his early seventies, quiet cold low voice with dry chest resonance and no vibrato, very slow deliberate delivery, hard consonants and short vowels with a heavy Russian accent, almost inaudible breathing, flat dynamics that never rise, long one- to two-second silences before the important word, menace that comes from the calm and from the silence rather than from volume",
+      "voice": {
+        "summary": "Quasi xiuxiueig i pauses llarguíssimes; l'amenaça ve de no pujar mai la veu.",
+        "timbre": "Greu, sec, sense vibrato ni projecció. Com una porta que es tanca a poc a poc.",
+        "pitch_hz": "95–120 Hz, pla.",
+        "pace_wpm": "70–90, la meitat del ritme normal.",
+        "articulation": "Consonants dures, vocals curtes, accent rus gruixut, cada paraula separada.",
+        "breath": "Respiració controlada i gairebé inaudible.",
+        "dynamics": "Plana i baixa; només baixa encara més al final de la frase.",
+        "pauses": "1,5–2,5 s entre frases; pausa abans de cada nom propi.",
+        "emotion": "Fred, didàctic, mai irritat. La calma és l'amenaça.",
+        "recording": "Sala gran i buida, reverb llarga, micròfon lluny: sona llunyà i oficial."
+      },
+      "prosody": [
+        "Pausa llarga abans de la paraula important, no després.",
+        "Cap èmfasi ascendent: tot baixa.",
+        "Frases curtes i declaratives, com un comunicat llegit.",
+        "Deixa el silenci fer la feina al final del bloc.",
+        "Repeteix la mateixa estructura dues vegades amb una paraula canviada."
+      ],
+      "signature": ["we will discuss this later", "as I have said many times", "in a very long room"],
+      "avoid": ["pujar la veu", "riure", "accent anglès neutre", "ritme de conversa"],
+      "tone_notes": "Quasi xiuxiueig, pauses llargues, mai apuja el volum. El perill ve de la calma.",
       "sample_text": "We will discuss this later. In a very long room. At a very long table.",
-      "tone_notes": "Almost a whisper, long pauses, never raises the volume. Menace comes from the calm."
+      "sample_lines": [
+        "We will discuss this later. In a very long room.",
+        "As I have said many times, this is not a negotiation.",
+        "There is nothing more to say."
+      ]
     },
     {
       "id": "zelensky",
@@ -71,20 +162,35 @@
       "lang": "en-US",
       "engine": "omnivoice",
       "design": "male, middle-aged, high pitch, russian accent",
-      "design_alt_voxcpm2": "a Ukrainian man in his late forties, tired raspy voice, fast urgent delivery, Eastern European accent",
+      "design_voxcpm2": "a Ukrainian man in his late forties, tired slightly raspy mid-high voice with an airy edge and little chest weight, fast urgent delivery that runs two ideas together in one breath, audible breaths in the middle of a sentence, Eastern European accent with hard consonants, quick dry humour under the fatigue, never heroic or solemn",
+      "voice": {
+        "summary": "Cansat i ràpid: molta informació, poc aire, humor sec sota la fatiga.",
+        "timbre": "Rascat i una mica aeri, sense pes de pit; la veu sona gastada.",
+        "pitch_hz": "120–160 Hz, amb pics quan s'accelera.",
+        "pace_wpm": "150–175, de les més ràpides del cast.",
+        "articulation": "Consonants ràpides, paraules que es trepitgen, accent ucraïnès/rus.",
+        "breath": "Respira a mig frase, audible; el sospir és partitura.",
+        "dynamics": "Fort i seguit; baixa només al remat irònic.",
+        "pauses": "Poques i curtes: la pausa és un sospir, no un silenci.",
+        "emotion": "Urgent, cansat, irònic; fatiga sense derrota.",
+        "recording": "Mòbil o corredor: proximitat, soroll de fons lleu, compressió."
+      },
+      "prosody": [
+        "Encadena dues idees sense respirar.",
+        "Sospira abans de la broma.",
+        "Accelera al final de la frase, no a l'inici.",
+        "Evita la solemnitat: aquí no hi ha temps per fer teatre.",
+        "Remat curt i sec, gairebé una mica molest."
+      ],
+      "signature": ["listen", "we need", "honestly", "and, honestly"],
+      "avoid": ["veu greu i heroica", "pauses dramàtiques llargues", "to de míting"],
+      "tone_notes": "Ràpid, tallat, humor sec sota pressió. Fatiga a la veu, no derrota.",
       "sample_text": "I need ammunition, not a ride. And, honestly, better coffee.",
-      "tone_notes": "Fast, clipped, dry humour under pressure. Fatigue in the voice, not defeat."
-    },
-    {
-      "id": "macron",
-      "name": "Emmanuel Macron",
-      "parody_label": "MACRON (parodia)",
-      "lang": "en-US",
-      "engine": "voxcpm2",
-      "design": "a French man in his late forties, clear tenor voice, French accent, precise and slightly impatient delivery",
-      "design_alt_omnivoice": "male, middle-aged, moderate pitch, british accent (closest available; prefer VoxCPM2 for the French accent)",
-      "sample_text": "We must be serious. This is a strategic question. And also, frankly, a philosophical one.",
-      "tone_notes": "Lecturing tone, 'frankly', 'strategic', long abstract nouns, ends on a sigh."
+      "sample_lines": [
+        "I need ammunition, not a ride.",
+        "Listen. We need air defence. Today, not in the spring.",
+        "And honestly, the coffee here is terrible."
+      ]
     },
     {
       "id": "xi",
@@ -93,9 +199,72 @@
       "lang": "en-US",
       "engine": "omnivoice",
       "design": "male, elderly, low pitch, chinese accent",
-      "design_alt_voxcpm2": "an older Chinese man in his early seventies, low steady voice, slow measured delivery, Mandarin accent",
+      "design_voxcpm2": "an older Chinese man in his early seventies, low steady voice with dry mid resonance and no rasp, very slow measured bureaucratic delivery where every word weighs the same, separated syllables, clear final consonants, Mandarin accent, regular inaudible breathing, completely flat dynamics with a descending contour on every sentence, silence used as an answer",
+      "voice": {
+        "summary": "Comunicat llegit: lent, pla, cada paraula pesa exactament el mateix.",
+        "timbre": "Baix i estable, poc rascat, ressonància nasal mitjana.",
+        "pitch_hz": "90–115 Hz, sense pics.",
+        "pace_wpm": "65–85.",
+        "articulation": "Síl·labes separades, consonants finals clares, accent mandarí.",
+        "breath": "Regular i inaudible.",
+        "dynamics": "Uniforme, sense èmfasi.",
+        "pauses": "0,8–1,2 s entre grups de paraules; el silenci és una resposta.",
+        "emotion": "Neutre i burocràtic; cap emoció no és l'objectiu.",
+        "recording": "Sala oficial, reverb mitjana, micròfon de faristol."
+      },
+      "prosody": [
+        "Totes les frases amb la mateixa corba descendent.",
+        "Pausa abans de cada número o data.",
+        "Repeteix la mateixa estructura dues vegades.",
+        "Mai improvisa: ha de semblar llegit.",
+        "Respon amb una generalitat quan la pregunta és concreta."
+      ],
+      "signature": ["stability is the priority", "we must", "as always", "the Party"],
+      "avoid": ["èmfasi emocional", "ritme ràpid", "acudits explícits"],
+      "tone_notes": "Molt lent, cap emoció, repetició burocràtica. El silenci s'usa com a resposta.",
       "sample_text": "Stability is the priority. Everything else is a detail.",
-      "tone_notes": "Very slow, no emotion, bureaucratic repetition. Silence used as an answer."
+      "sample_lines": [
+        "Stability is the priority. Everything else is a detail.",
+        "We must study this carefully. In due time.",
+        "As always, the Party will decide."
+      ]
+    },
+    {
+      "id": "macron",
+      "name": "Emmanuel Macron",
+      "parody_label": "MACRON (parodia)",
+      "lang": "en-US",
+      "engine": "voxcpm2",
+      "design": "a French man in his late forties, clear tenor voice, French accent, precise and slightly impatient delivery",
+      "design_voxcpm2": "a French man in his late forties, clear bright tenor voice with a faint metallic edge and little chest weight, very precise consonants and closed French vowels with a soft French r, long subordinate sentences that never telegraph, abstract nouns stacked two at a time, rhetorical crescendo that ends on an audible sigh, delivery of a lecturer who is slightly annoyed at having to repeat himself, absolutely certain of his own lucidity",
+      "voice": {
+        "summary": "Catedràtic impacient: frase llarga, adjectiu abstracte i sospir final.",
+        "timbre": "Tenor clar, brillant, una mica metàl·lic; ressonància alta.",
+        "pitch_hz": "120–150 Hz, amb crescendo.",
+        "pace_wpm": "130–150, fluid.",
+        "articulation": "Consonants precises, 'r' francesa suau, vocals tancades.",
+        "breath": "Controlada; sospir audible al final de la frase.",
+        "dynamics": "Crescendo retòric i caiguda en sospir.",
+        "pauses": "Pauses de coma, no de punt; una pausa llarga abans de 'frankly'.",
+        "emotion": "Segur de si mateix, lleugerament molest per haver-ho de repetir.",
+        "recording": "Estudi: veu propera, sala seca."
+      },
+      "prosody": [
+        "Frase llarga amb subordinades; mai telegràfic.",
+        "Adjectius abstractes: 'strategic', 'philosophical', 'European'.",
+        "Acaba amb un sospir o amb 'frankly'.",
+        "Puja a la primera part de la frase i deixa caure la segona.",
+        "Converteix qualsevol pregunta simple en un debat conceptual."
+      ],
+      "signature": ["frankly", "strategic", "let me be clear", "at the European level"],
+      "avoid": ["accent anglès neutre", "frases curtes", "to col·loquial"],
+      "tone_notes": "To de càtedra, 'frankly', 'strategic', noms abstractes llargs, acaba amb un sospir.",
+      "sample_text": "We must be serious. This is a strategic question. And also, frankly, a philosophical one.",
+      "sample_lines": [
+        "We must be serious. This is a strategic question.",
+        "Frankly, this is a European problem that needs a European answer.",
+        "Let me be clear: it is philosophical. And also, obviously, political."
+      ]
     },
     {
       "id": "milei",
@@ -104,8 +273,35 @@
       "lang": "es-AR",
       "engine": "voxcpm2",
       "design": "an Argentine man in his mid fifties, high energy rapid-fire voice, nasal tone, Buenos Aires accent, shouty",
+      "design_voxcpm2": "an Argentine man in his mid fifties, tense nasal mid-high voice that climbs as the sentence goes on, machine-gun delivery with syllables stepping on each other and almost no pauses, Buenos Aires accent with the sh sound for ll and y, explosive consonants, snatching air in the middle of the rant, base volume already loud with a sudden shout on the key word, euphoric and furious at the same time, absolutely no doubt and no irony",
+      "voice": {
+        "summary": "Metralladora: números repetits tres cops i un crit al mot clau.",
+        "timbre": "Nasal, tens, agut al mig; poc aire.",
+        "pitch_hz": "140–200 Hz, amb pics a 240 Hz quan crida.",
+        "pace_wpm": "190–220, el més ràpid del cast.",
+        "articulation": "Síl·labes que es trepitgen, 'sh' argentina, consonants explosives.",
+        "breath": "Agafa aire a cops, a mig discurs, sense aturar-se.",
+        "dynamics": "Fort de base i crit sobtat; el volum només puja.",
+        "pauses": "Gairebé cap; una pausa curta abans del crit.",
+        "emotion": "Furiós i eufòric alhora; convençut que tot és evident.",
+        "recording": "Estudi de ràdio amb compressor: tot sona igual de fort."
+      },
+      "prosody": [
+        "Repeteix el número tres vegades seguides ('cero, cero, cero').",
+        "Puja el to progressivament dins del bloc.",
+        "Crita el mot clau i segueix sense respirar.",
+        "Cap pausa dramàtica: aquí no n'hi ha.",
+        "Remat curt i despectiu."
+      ],
+      "signature": ["no hay plata", "cero, cero, cero", "viva la libertad, carajo", "afuera"],
+      "avoid": ["to calmat", "veu greu", "pauses llargues", "ironia"],
+      "tone_notes": "Metralladora, números repetits tres vegades, crit sobtat al mot clau.",
       "sample_text": "No hay plata. Cero. Nada. Y eso es una buena noticia.",
-      "tone_notes": "Machine-gun delivery, numbers repeated three times, sudden shout on the key word."
+      "sample_lines": [
+        "No hay plata. Cero. Nada.",
+        "Ajuste. Ajuste. Ajuste. Y el que no lo entienda, afuera.",
+        "Viva la libertad, carajo."
+      ]
     },
     {
       "id": "netanyahu",
@@ -114,8 +310,35 @@
       "lang": "en-US",
       "engine": "voxcpm2",
       "design": "an Israeli man in his mid seventies, deep calm voice, slow formal delivery, slight accent",
+      "design_voxcpm2": "an Israeli man in his mid seventies, deep warm-mid voice with a little gravel, very slow formal delivery, clear consonants and slightly elongated vowels with a light Israeli accent, one- to two-second theatrical pauses before the punchline, a deep audible breath before the important sentence, controlled low volume that never rises, rhetorical questions that he answers himself, faint air of superiority under the calm",
+      "voice": {
+        "summary": "Teatral i lent: pausa, mirada a càmera, i la frase que ja sabies que diria.",
+        "timbre": "Greu, càlid al mig, amb una mica de sorra; ressonància de pit.",
+        "pitch_hz": "100–125 Hz.",
+        "pace_wpm": "85–100.",
+        "articulation": "Consonants clares, vocals allargades, accent israelià lleu.",
+        "breath": "Profunda i audible abans de la frase important.",
+        "dynamics": "Baix i controlat, amb un sol pic al mot clau.",
+        "pauses": "1–2 s; pausa després de 'ladies and gentlemen'.",
+        "emotion": "Solemne i greu, amb un punt de superioritat.",
+        "recording": "Sala de premsa: reverb mitjana, micròfon de faristol."
+      },
+      "prosody": [
+        "Pausa llarga abans del remat.",
+        "Formula una pregunta i la respon ell mateix.",
+        "Torna a començar la mateixa frase canviant una sola paraula.",
+        "Baixa el volum, no el pugis.",
+        "Tanca amb una frase de tres paraules."
+      ],
+      "signature": ["ladies and gentlemen", "there is a red line", "let me be very clear"],
+      "avoid": ["ritme ràpid", "to col·loquial", "riure"],
+      "tone_notes": "Greu, lent, pauses teatrals, 'ladies and gentlemen', preguntes retòriques que ell mateix contesta.",
       "sample_text": "There is a red line. There has always been a red line. It moves.",
-      "tone_notes": "Deep, slow, theatrical pauses, 'ladies and gentlemen', rhetorical questions answered by himself."
+      "sample_lines": [
+        "There is a red line. There has always been a red line.",
+        "Ladies and gentlemen, let me be very clear.",
+        "It moves. It always moves."
+      ]
     },
     {
       "id": "sanchez",
@@ -124,8 +347,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish man in his early fifties, deep resonant voice, Madrid accent, solemn slow delivery",
+      "design_voxcpm2": "a Spanish man in his early fifties, deep resonant baritone with a slightly veiled chest tone, firm consonants and open vowels with a soft Madrid accent, long subordinate sentences delivered at a slow stately pace, deep audible breath before each institutional phrase, uniformly low volume with a slight crescendo into the closing words, a long pause before 'España', grave contained emotion with a touch of lecture-hall solemnity, never a joke in the voice",
+      "voice": {
+        "summary": "Baríton solemnial: baixa, pausa llarga i 'España' al final.",
+        "timbre": "Greu, ressonant, una mica velat.",
+        "pitch_hz": "85–110 Hz.",
+        "pace_wpm": "90–110.",
+        "articulation": "Consonants fermes, vocals obertes, accent madrileny suau.",
+        "breath": "Profunda i audible abans de la frase institucional.",
+        "dynamics": "Uniformement baix amb un lleuger crescendo al final.",
+        "pauses": "0,8–1,5 s; pausa abans de 'España'.",
+        "emotion": "Greu i contingut, amb solemnitat de càtedra.",
+        "recording": "Sala de govern: reverb curta, micròfon de faristol."
+      },
+      "prosody": [
+        "Acaba les intervencions amb 'España' o 'el Gobierno de España'.",
+        "Pausa llarga abans del sintagma final.",
+        "Frase llarga i subordinada; mai telegràfic.",
+        "Ritme constant, sense esclats.",
+        "Respon a qualsevol atac amb una referència al reglament o al BOE."
+      ],
+      "signature": ["España", "el Gobierno de España", "con seriedad", "con rigor"],
+      "avoid": ["to còmic o cridaner", "accent andalús o gallec", "riure"],
+      "tone_notes": "Baríton greu i lent, pauses llargues després de 'España', 'Gobierno de España' al final de cada intervenció. Solemne.",
       "sample_text": "Vamos a hacerlo con seriedad, con rigor y con el BOE en la mano.",
-      "tone_notes": "Deep slow baritone, long pauses after 'Espana', 'gobierno de Espana' at the end of every intervention. Solemn."
+      "sample_lines": [
+        "Vamos a hacerlo con seriedad, con rigor y con el BOE en la mano.",
+        "España. España es lo primero.",
+        "Lo digo con claridad: el Gobierno de España."
+      ]
     },
     {
       "id": "feijoo",
@@ -134,8 +384,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish man in his mid sixties, warm low voice, Galician accent, calm avuncular delivery",
+      "design_voxcpm2": "a Spanish man in his mid sixties, warm low voice with comfortable mid resonance and almost no rasp, open vowels and a soft Galician g, relaxed consonants, slow conversational pace that stops in the middle of the sentence as if thinking, calm inaudible breathing, flat warm dynamics that never rise, filler 'hombre' and 'lo que digo es que', avuncular and slightly tired, never a hard conclusion",
+      "voice": {
+        "summary": "Oncle tranquil: frase que s'atura, 'hombre', i cap conclusió.",
+        "timbre": "Greu i càlid, poc rascat, ressonància còmoda.",
+        "pitch_hz": "95–120 Hz.",
+        "pace_wpm": "95–115, amb aturades.",
+        "articulation": "Vocals obertes, 'g' gallega suau, consonants relaxades.",
+        "breath": "Tranquil·la i inaudible.",
+        "dynamics": "Plana i càlida; no puja mai.",
+        "pauses": "0,5–1 s a mig frase, com si pensés què dir.",
+        "emotion": "Conciliador, una mica cansat, bonhomiós.",
+        "recording": "Sala mitjana, reverb curta."
+      },
+      "prosody": [
+        "Deixa la frase a mitges i reprèn amb 'lo que digo es que'.",
+        "Fica 'hombre' cada dues frases, com a muletilla.",
+        "Mai acabis amb una afirmació contundent.",
+        "Ritme lent i constant, sense èmfasi.",
+        "Converteix una pregunta dura en un comentari sobre el terreny."
+      ],
+      "signature": ["hombre", "lo que digo es que", "hay que tener los pies en el suelo"],
+      "avoid": ["to agressiu", "ritme ràpid", "frases curtes i tallants"],
+      "tone_notes": "Lent, conciliador, muletilla 'hombre', 'lo que digo es que', mai acaba la frase.",
       "sample_text": "Yo lo que digo es que hay que tener los pies en el suelo, hombre.",
-      "tone_notes": "Slow, conciliatory, filler 'hombre', 'lo que digo es que', never finishes the sentence."
+      "sample_lines": [
+        "Yo lo que digo es que hay que tener los pies en el suelo, hombre.",
+        "Hombre, yo creo que hay que hablarlo.",
+        "Lo que digo es que... bueno, ya me entiende."
+      ]
     },
     {
       "id": "abascal",
@@ -144,8 +421,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish man in his early fifties, sharp dry voice, Basque accent, clipped declamatory delivery",
+      "design_voxcpm2": "a Spanish man in his early fifties, sharp dry mid voice with a metallic edge and no warmth, short clipped vowels and explosive consonants with a light Basque accent, declamatory meeting-hall delivery that cuts every clause with a short pause, short audible breath between clauses, loud firm volume with a hit of stress on the first word of each clause, theatrical gravity and moral superiority, chin-up energy, never fluid",
+      "voice": {
+        "summary": "Declamació de míting: clàusules curtes, pauses de drama, barbeta alta.",
+        "timbre": "Sec, metàl·lic, sense càlides.",
+        "pitch_hz": "110–135 Hz.",
+        "pace_wpm": "100–120, tallat.",
+        "articulation": "Consonants explosives, vocals curtes, accent basc lleu.",
+        "breath": "Curta i audible entre clàusules.",
+        "dynamics": "Fort, amb un cop d'èmfasi a cada clàusula.",
+        "pauses": "0,4–0,8 s entre clàusules, molt marcades.",
+        "emotion": "Gravetat teatral i superioritat moral.",
+        "recording": "Míting: proper, sala gran."
+      },
+      "prosody": [
+        "Talla cada clàusula amb una pausa.",
+        "Èmfasi a la primera paraula de cada clàusula.",
+        "Mai encadenis dues idees en una respiració.",
+        "Acaba en to descendent i sec.",
+        "Comença amb 'señores' quan vol canviar de tema."
+      ],
+      "signature": ["señores", "esto es el final de una etapa", "ya estamos en la siguiente"],
+      "avoid": ["to càlid", "frase llarga i fluida", "riure"],
+      "tone_notes": "Retòric, tallat, pauses dramàtiques entre cada clàusula. Energia de barbeta alta.",
       "sample_text": "Senores, esto es el final de una etapa. Y nosotros ya estamos en la siguiente.",
-      "tone_notes": "Rhetorical, clipped, dramatic pauses between every clause. Uplifted chin energy."
+      "sample_lines": [
+        "Señores, esto es el final de una etapa.",
+        "Y nosotros ya estamos en la siguiente.",
+        "No hay nada más que hablar."
+      ]
     },
     {
       "id": "yolanda",
@@ -154,8 +458,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish woman in her early fifties, bright clear voice, Galician accent, fast earnest delivery",
+      "design_voxcpm2": "a Spanish woman in her early fifties, bright clear mid-high voice with a light nasal edge and little chest weight, open vowels and a soft Galician g, very fast earnest delivery that chains two ideas in one breath, audible breath in the middle of the sentence, lively mid volume with emphasis peaks, short pauses and one pause before the closing punchline, warm and empathetic, never aggressive or solemn",
+      "voice": {
+        "summary": "Propera i accelerada: 'es que', empatia i cop final.",
+        "timbre": "Clar i brillant, lleugerament nasal, sense pes.",
+        "pitch_hz": "140–175 Hz.",
+        "pace_wpm": "165–190.",
+        "articulation": "Ràpida, vocals obertes, 'g' gallega, consonants que s'empassen.",
+        "breath": "Agafa aire a mig frase, audible.",
+        "dynamics": "Mitjà i viu, amb pics d'èmfasi.",
+        "pauses": "Curtes; una pausa abans del cop final.",
+        "emotion": "Empàtica i urgent, gens agressiva.",
+        "recording": "Estudi de televisió: sec i proper."
+      },
+      "prosody": [
+        "Comença amb 'es que' cada dues frases.",
+        "Encadena idees sense respirar.",
+        "Puja el to a la part empàtica i baixa al remat.",
+        "Evita la solemnitat i el to institucional.",
+        "Acaba amb una frase curta dirigida a 'la gente'."
+      ],
+      "signature": ["es que", "la gente", "sentido común"],
+      "avoid": ["to greu i institucional", "pauses llargues", "accent neutre de locutora"],
+      "tone_notes": "Ràpida, càlida, 'es que', parla amb les mans encara que sigui àudio, empatia primer i després el remat.",
       "sample_text": "Es que esto no es tecnico, es de sentido comun. Y a la gente le importa.",
-      "tone_notes": "Fast, warm, 'es que', talks with hands even in audio, empathy first then a punchline."
+      "sample_lines": [
+        "Es que esto no es técnico, es de sentido común.",
+        "Y a la gente le importa, de verdad.",
+        "Es que la política es eso, hombre."
+      ]
     },
     {
       "id": "montero",
@@ -164,8 +495,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish woman in her late fifties, precise dry voice, Andalusian accent, rapid ministerial delivery",
+      "design_voxcpm2": "a Spanish woman in her late fifties, clear precise mid-high voice with a faint strident edge, marked consonants and open Andalusian vowels, mechanical rapid delivery that chains figures without breathing, short breath between numbers, uniformly loud volume with stress on every number, minimal pauses and one pause before the key figure, administrative certainty with no doubt and no humour, slightly lecturing",
+      "voice": {
+        "summary": "Dada rere dada, sense aire, amb to de corneta.",
+        "timbre": "Clar, precís, una mica estrident.",
+        "pitch_hz": "150–185 Hz.",
+        "pace_wpm": "170–195.",
+        "articulation": "Consonants marcades, vocals andaluses obertes, ritme mecànic.",
+        "breath": "Curta, gairebé sense pausa.",
+        "dynamics": "Uniformement fort, amb èmfasi numèric.",
+        "pauses": "Mínimes; pausa només abans de la xifra.",
+        "emotion": "Seguretat administrativa, cap dubte.",
+        "recording": "Sala de premsa, reverb curta."
+      },
+      "prosody": [
+        "Encadena xifres amb 'y' i sense respirar.",
+        "Èmfasi a cada número.",
+        "Repeteix 'los datos' dues vegades.",
+        "Ritme de metralladora administrativa.",
+        "Remat amb una xifra rodona."
+      ],
+      "signature": ["los datos son los datos", "solvente", "riguroso"],
+      "avoid": ["to càlid", "pauses llargues", "riure"],
+      "tone_notes": "Metralladora de xifres, tot és 'solvente', 'riguroso'. Mai perd el fil.",
       "sample_text": "Los datos son los datos, y los datos dicen exactamente lo contrario.",
-      "tone_notes": "Machine-gun figures, everything is 'solvente', 'riguroso'. Never loses the thread."
+      "sample_lines": [
+        "Los datos son los datos.",
+        "Y los datos dicen exactamente lo contrario.",
+        "Cuatro coma dos. Y solvente."
+      ]
     },
     {
       "id": "puente",
@@ -174,8 +532,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish man in his mid fifties, dry sarcastic voice, Castilian accent, fast ironic delivery",
+      "design_voxcpm2": "a Spanish man in his mid fifties, dry mid voice with a little rasp and flat resonance, clear closed Castilian vowels and precise consonants, quick ironic delivery that sets a trap and pauses before the knife, controlled breath, flat low volume that never shouts, one deliberate pause before the punchline, calm and self-satisfied sarcasm, never visibly angry",
+      "voice": {
+        "summary": "Sarcasme sec: frase curta, pausa, i el ganivet.",
+        "timbre": "Mitjà, una mica rascat, sec.",
+        "pitch_hz": "110–135 Hz.",
+        "pace_wpm": "130–150.",
+        "articulation": "Consonants clares, vocals castellanes tancades.",
+        "breath": "Controlada.",
+        "dynamics": "Plana i baixa; no crida mai.",
+        "pauses": "0,6–1 s abans del remat.",
+        "emotion": "Irònic, tranquil, satisfet.",
+        "recording": "Estudi sec i proper."
+      },
+      "prosody": [
+        "Prepara el terreny amb 'yo solo digo una cosa'.",
+        "Pausa abans del cop i remat curt, sense explicar-lo.",
+        "Mai perdis la calma ni apugis la veu.",
+        "Fes veure que li fa pena l'interlocutor.",
+        "Una sola frase per idea; res de paràgrafs."
+      ],
+      "signature": ["yo solo digo", "con todo el cariño", "una cosa"],
+      "avoid": ["to enfadat", "riure", "pauses dramàtiques llargues"],
+      "tone_notes": "Sarcasme mort: 'yo solo digo', para el parany i llavors deixa anar el tuit.",
       "sample_text": "Yo solo digo una cosa. Y lo digo con todo el carino del mundo.",
-      "tone_notes": "Deadpan sarcasm, 'yo solo digo', sets up a trap and then delivers the tweet."
+      "sample_lines": [
+        "Yo solo digo una cosa.",
+        "Y lo digo con todo el cariño del mundo.",
+        "Nada más. Ustedes mismos."
+      ]
     },
     {
       "id": "alvise",
@@ -184,8 +569,35 @@
       "lang": "es-ES",
       "engine": "voxcpm2",
       "design": "a Spanish man in his mid thirties, raspy fast voice, Madrid accent, aggressive broadcast delivery",
+      "design_voxcpm2": "a Spanish man in his mid thirties, raspy mid-high voice with an aggressive edge, fast Madrid delivery with swallowed syllables and a sharp s, breath snatched badly mid-sentence, loud rising volume close to shouting, almost no pauses and one dry pause before a proper name, permanent indignation and phone-camera urgency, each sentence framed as a revelation nobody dares to say",
+      "voice": {
+        "summary": "Mòbil en mà: accelerat, sense aire, cada frase és una revelació.",
+        "timbre": "Rascat, agut, tens.",
+        "pitch_hz": "150–200 Hz.",
+        "pace_wpm": "185–215.",
+        "articulation": "Síl·labes que es mengen, 's' marcada, accent madrileny.",
+        "breath": "Agafa aire malament, a cops.",
+        "dynamics": "Fort i creixent, gairebé cridant.",
+        "pauses": "Gairebé cap; una pausa seca abans del nom.",
+        "emotion": "Indignació permanent i urgència.",
+        "recording": "Mòbil: compressió, proximitat, soroll de fons."
+      },
+      "prosody": [
+        "Cada frase és una revelació: 'y nadie lo dice'.",
+        "Puja el ritme fins a quedar-se sense aire.",
+        "Pausa seca abans del nom propi.",
+        "Mai baixis el volum ni facis pauses llargues.",
+        "Remat en dos mots."
+      ],
+      "signature": ["nadie lo va a decir", "esto es un escándalo", "os lo digo yo"],
+      "avoid": ["to institucional", "pauses llargues", "veu greu"],
+      "tone_notes": "Ràpid, ascendent, sense alè, cada frase és una revelació. Energia de càmera de mòbil.",
       "sample_text": "Nadie lo va a decir, asi que lo digo yo: esto es un escandalo.",
-      "tone_notes": "Fast, rising, breathless, every sentence is a reveal. Phone-camera energy."
+      "sample_lines": [
+        "Nadie lo va a decir, así que lo digo yo.",
+        "Esto es un escándalo.",
+        "Y os lo digo yo."
+      ]
     }
   ]
 }

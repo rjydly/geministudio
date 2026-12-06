@@ -49,7 +49,8 @@ Voice identity lives in **`agents/voices.json`** — one entry per character, de
 | **Piper** | browser (`piper-tts-web`) or `piper.exe` | preset voice id only | fast drafts, narration, no GPU |
 
 Rules:
-- **One voice = one `voices.json` entry.** Copy the `design` field, paste it in VoiceStudio, generate.
+- **One voice = one `voices.json` entry.** Copy the `design` field into OmniVoice (or `design_voxcpm2` into VoxCPM2), generate.
+- **The voice profile is part of the script.** Read `voice`, `prosody`, `signature` and `avoid` for each character *before* writing dialogue: sentence length, where the emphasis falls, the fillers that must appear and the failure modes to avoid. Lines written against the profile are what make two videos with the same character sound like the same character.
 - **Lock the voice:** after designing, export a 10–15 s sample and reuse it as the reference clip of later generations. Same timbre forever, and it is your own synthetic sample.
 - **Absolute ban:** never clone the voice of a real politician, celebrity or private person. VoiceStudio's and OmniVoice's terms forbid it without the speaker's own consent, and in Spain the voice is protected by LO 1/1982. A **caricature** is legal; a **clone** is not. If a character needs a very specific voice, the user records **their own impression** and clones that.
 - **Multi-character videos:** generate each line separately (one file per character) and join them in any editor, or generate one file per scene and concatenate in the studio timeline (Pas 1 accepts one audio track, so keep it to one file per video).
@@ -892,7 +893,7 @@ Rules: one `whoosh` per scene change, one `boom`/`horn` per punchline, `tick` fo
 - [ ] Language is **ES or EN** (never Catalan) and matches the cast.
 - [ ] `PARODIA · voz generada por IA` (or `PARODY · AI-generated voice`) drawn every frame.
 - [ ] Every character uses the verbatim rig + exactly 3 traits from `cast.md`; silhouette passes at 15 %.
-- [ ] Voice comes from `voices.json` (`design` copied into VoiceStudio); no re-description, no real-person clone.
+- [ ] Voice comes from `voices.json` (`design` / `design_voxcpm2` copied into VoiceStudio; `prosody` + `signature` applied to the dialogue); no re-description, no real-person clone.
 - [ ] Photos only via `drawRealImage(ctx, key, …)` with `credit: true`; placeholder path tested.
 - [ ] Image manifest delivered before the code (`key` · title · `w`×`h` · credit, matching the code).
 - [ ] `DURATION` + `data-duration` + `window.__SHORT_DURATION` set; canvas ratio matches the export size.

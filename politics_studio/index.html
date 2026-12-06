@@ -160,6 +160,14 @@
           <span id="castMeta" class="badge"></span>
           <span class="hint">Genera l'àudio a VoiceStudio (gratis i local) i arrossega'l aquí a sota.</span>
         </div>
+        <div id="castFullWrap" style="display:none;margin-top:10px">
+          <label for="castFull">Perfil complet de la veu (timbre, ritme, pauses, què evitar)</label>
+          <textarea id="castFull" rows="10" readonly style="font-size:11.5px"></textarea>
+          <div class="row" style="margin-top:6px">
+            <button class="btn" id="copyFullBtn">📋 Copiar perfil complet</button>
+            <span class="hint" style="margin:0">A VoxCPM2 enganxa el bloc 2 a <em>By design</em>. Llegeix la prosòdia abans d'escriure el diàleg.</span>
+          </div>
+        </div>
       </div>
       <div class="grid2">
         <div>
@@ -927,6 +935,56 @@ if (el('castSel')) {
     const btn = el('copyCastBtn');
     try { await navigator.clipboard.writeText(el('castOut').value); btn.textContent = '✓ Copiat!'; } catch (_) {}
     setTimeout(() => { btn.textContent = '📋 Copiar descripció de veu'; }, 2000);
+  };
+}
+
+// =================== PERFIL COMPLET DE VEU (agents/voices.json) ===================
+const VOICE_FULL = {};
+
+function voiceBrief(v) {
+  const p = v.voice || {};
+  const L = [];
+  L.push('=== ' + (v.parody_label || v.name) + ' · ' + v.lang + ' ===');
+  L.push('');
+  L.push('1) DISSENY OmniVoice (atributs):');
+  L.push(v.design || '');
+  L.push('');
+  L.push('2) DISSENY VoxCPM2 (text lliure):');
+  L.push(v.design_voxcpm2 || '');
+  L.push('');
+  L.push('3) PERFIL FISIC');
+  [['summary', 'Resum'], ['timbre', 'Timbre'], ['pitch_hz', 'To'], ['pace_wpm', 'Ritme'], ['articulation', 'Articulacio'], ['breath', 'Respiracions'], ['dynamics', 'Dinamica'], ['pauses', 'Pauses'], ['emotion', 'Emocio'], ['recording', 'Gravacio']].forEach(f => {
+    if (p[f[0]]) L.push('· ' + f[1] + ': ' + p[f[0]]);
+  });
+  if ((v.prosody || []).length) { L.push(''); L.push('4) PROSODIA'); v.prosody.forEach(x => L.push('- ' + x)); }
+  if ((v.signature || []).length) { L.push(''); L.push('5) MULETILLES: ' + v.signature.join(' · ')); }
+  if ((v.avoid || []).length) { L.push(''); L.push('6) EVITA: ' + v.avoid.join(' · ')); }
+  if (v.sample_text) { L.push(''); L.push('7) MOSTRA (10-15 s): ' + v.sample_text); }
+  if ((v.sample_lines || []).length) { L.push(''); L.push('8) LINIES DE PROVA'); v.sample_lines.forEach(x => L.push('- ' + x)); }
+  return L.join('\n');
+}
+
+function renderCastFull() {
+  const wrap = el('castFullWrap'), out = el('castFull');
+  if (!wrap || !out || !el('castSel')) return;
+  const v = CAST_VOICES.find(x => x.id === el('castSel').value) || CAST_VOICES[0];
+  const full = VOICE_FULL[v.id];
+  if (!full) { wrap.style.display = 'none'; out.value = ''; return; }
+  out.value = voiceBrief(Object.assign({}, v, full));
+  wrap.style.display = 'block';
+}
+
+if (el('castFullWrap')) {
+  if (el('castSel')) el('castSel').addEventListener('change', renderCastFull);
+  fetch('agents/voices.json').then(r => r.ok ? r.json() : null).then(d => {
+    if (!d || !Array.isArray(d.voices)) return;
+    d.voices.forEach(v => { VOICE_FULL[v.id] = v; });
+    renderCastFull();
+  }).catch(() => {});
+  el('copyFullBtn').onclick = async () => {
+    const btn = el('copyFullBtn');
+    try { await navigator.clipboard.writeText(el('castFull').value); btn.textContent = '✓ Copiat!'; } catch (_) {}
+    setTimeout(() => { btn.textContent = '📋 Copiar perfil complet'; }, 2000);
   };
 }
 

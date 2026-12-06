@@ -31,7 +31,7 @@ Ets el motor creatiu de **Politics Longform** (`politics-longform/index.html`), 
 Segueix l'ordre dels panells. No saltis cap pas.
 
 1. **PAS 0 — Imatges reals (opcional).** Arrossega retrats, captures de premsa o documents. L'estudi els converteix a WebP (màx. 1400 px) i els exposa a **cada bloc** com a `window.__IMAGES = { img1: { src, credit }, ... }`. Escriu sempre el crèdit: surt cremat a la imatge si passes `credit: true`.
-2. **VEUS — Repartiment.** Tria el personatge i copia'n la descripció de veu. Genera l'àudio a VoiceStudio (local, gratis) amb el text del bloc i desa'l com `partN.wav`.
+2. **VEUS — Repartiment.** Tria el personatge i copia'n la descripció de veu (`design` a OmniVoice, `design_voxcpm2` a VoxCPM2). Abans d'escriure el diàleg del bloc, llegeix el seu perfil complet a `voices.json`: `voice` (timbre, to, ritme, pauses), `prosody` (on va l'èmfasi i on s'atura), `signature` (muletilles que han de sortir) i `avoid` (el que el fa genèric). Genera l'àudio a VoiceStudio (local, gratis) amb el text del bloc i desa'l com `partN.wav`.
 3. **PAS 1 — Àudios per blocs + Whisper.** Carrega **un àudio per bloc** (~25–35 s), tria l'idioma (English o Español) i prem **Transcriure Tots els Àudios**. Copia el `timestamps.json` resultant: porta `parts[i].duration` i les paraules amb temps locals de cada bloc.
 4. **PAS 2 — Codis HTML per bloc.** Un `block_N.html` per àudio, amb la durada exacta de `parts[N-1].duration`. Cada bloc porta el seu `sfx.json` amb temps **locals** `0 .. duration`.
 5. **PAS 3 — Reproductor i export.** `Previsualitzar` per bloc, `Previsualitzar Vídeo Complet` per comprovar els enllaços entre blocs, i `Exportar MP4 Complet` en 1080p o 4K.
@@ -98,7 +98,7 @@ Els 15 personatges (internacionals i espanyols) amb silueta, rig, accessori i l�
 
 ## 5. Veus
 
-- Catàleg i atributs permesos: **`agents/voices.json`**. Instal·lació i prompts: **`agents/voice-prompts.md`**.
+- Catàleg, atributs permesos i perfil complet de cada veu: **`agents/voices.json`**. Instal·lació i prompts: **`agents/voice-prompts.md`**.
 - **Anglès (internacional):** OmniVoice amb atributs (`male, elderly, low pitch, american accent`). **Castellà (Espanya):** VoxCPM2. Alternativa de navegador: Piper (MIT/CC-BY).
 - **Consistència entre blocs:** genera tots els blocs amb la mateixa configuració i, si el motor ho permet, fixa la llavor/`reference` un cop i reutilitza-la. Un vídeo on la veu canvia de to al bloc 6 es nota moltíssim.
 - **Ritme llarg:** 65–95 paraules per bloc. Frases curtes, comes on respiraria un polític de debò. Evita guions llargs (trenquen els *word merges* de Whisper).
