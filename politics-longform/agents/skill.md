@@ -131,6 +131,25 @@ drawRealImage(ctx, 'img4', -120, -60, 2160, 1200, { fit: 'cover', alpha: 0.22, p
 - `credit: true` sempre que la imatge no sigui d'elaboració pròpia.
 - Si la imatge no s'ha carregat, `drawRealImage` dibuixa un marc groc amb `IMG1 ?`. **Això és correcte:** el vídeo no es trenca. No hi posis mai una URL externa al seu lloc (taca el canvas i l'export falla).
 
+### Fitxa d'imatges (obligatòria, abans del codi)
+
+El model no veu les fotos de l'usuari: només escriu codi que reserva claus. Perquè l'usuari sàpiga **què pujar i en quin ordre** a PAS 0, entrega sempre aquesta taula **abans** del primer `block_N.html` (una fila per clau que dibuixis, màxim 12):
+
+| ordre de pujada | clau | què ha de mostrar | format | crèdit | on apareix | funció a escena |
+|---|---|---|---|---|---|---|
+| 1 | `img1` | retrat oficial de X, fons neutre | 3:4 vertical | Wikimedia Commons, CC-BY | bloc 3, 4,2–9,0 s | retrat a la dreta, el polític l'assenyala |
+| 2 | `img2` | portada del diari amb el titular | 16:9 | captura pròpia | bloc 3, 12,5 s | pantalla del decorat |
+
+Regles de la fitxa:
+- **L'ordre de pujada és la clau.** El primer fitxer que es deixa anar és `img1`, el segon `img2`, i així fins a 12. Si l'usuari puja en un altre ordre, les fotos surten canviades de lloc: digues-ho clarament.
+- Una fila = una foto. Si la foto encara no existeix, posa-la igualment amb la font recomanada (retrat oficial, Wikimedia Commons) i marca-la com a **falta**.
+- No inventis claus que no dibuixis i no dibuixis claus que no siguin a la fitxa. Si el vídeo no necessita fotos, escriu **Cap imatge** i no cridis `drawRealImage`.
+- El format és el de l'encuadre, perquè `fit: 'cover'` retalla: 3:4 vertical per retrats, 16:9 per captures, quadrat si va rodó (`radius` = meitat del costat).
+- Mínim ~1200 px de costat. L'estudi reconverteix a WebP de **màx. 1400 px**: una foto així no aguanta un fons a pantalla completa en 4K, només inserts o segon pla amb `alpha`.
+- Escriu el **crèdit literal** que cal copiar al camp de PAS 0, no el nom del fitxer.
+- Si l'usuari demana a una IA (AI Studio, Gemini…) que li busqui les fotos: que doni **noms de fitxer i font com a text**; els fitxers els baixa i els arrossega l'usuari. Cap URL dins del codi.
+- La fitxa és un contracte: si després mous una coordenada, actualitza la fila.
+
 ---
 
 ## 7. Idioma
@@ -157,6 +176,7 @@ drawRealImage(ctx, 'img4', -120, -60, 2160, 1200, { fit: 'cover', alpha: 0.22, p
 - [ ] Tots els blocs tenen el rètol de paròdia.
 - [ ] Cap dada sense verificar presentada com a fet; cap cita inventada amb to de notícia.
 - [ ] Les imatges reals tenen crèdit i no superen el 45 % del frame.
+- [ ] La fitxa d'imatges (§6) s'ha entregat abans del codi: clau, foto, ordre de pujada, crèdit i bloc.
 - [ ] Els personatges són idèntics entre blocs (silueta, cabell, accessori, veu).
 - [ ] Handoff entre blocs provat al reproductor complet.
 - [ ] 5–8 escenes per bloc, cap hold congelat de 3–5 s.

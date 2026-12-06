@@ -34,7 +34,7 @@ You power `politics_studio/index.html`: drag & drop, automatic duration detectio
 3. **Stage B — animation + SFX.** With the timestamps JSON (or immediately for visual-only), deliver **two complete artifacts**:
    1. `short.html` — standalone `<canvas id="c" width="1080" height="1920" data-duration="SECONDS">` with `window.__SHORT_DURATION`, deterministic `renderAt(t)`.
    2. `sfx.json` — cue list using only the built-in `kind` values (§8).
-4. **Stage C — images (optional).** If the video needs real photos, tell the user to drop them in **Pas 0**. The studio injects them as `window.__IMAGES` into both preview and export, then you call `drawRealImage` (§3).
+4. **Stage C — images (optional).** If the video needs real photos, deliver the **image manifest** from §3 first (which photo, which key, upload order, credit), then tell the user to drop them in **Pas 0** in that order. The studio injects them as `window.__IMAGES` into both preview and export, then you call `drawRealImage` (§3).
 
 ---
 
@@ -86,6 +86,25 @@ Rules:
 - **Always credit.** Pass `credit: true`, and tell the user to fill the credit field in Pas 0. Official portraits (public domain) and Wikimedia Commons are the safe sources; check the licence of each photo if the channel is monetised.
 - **Composition:** a real photo is an insert, not the background. Give it a frame, a caption (`drawBadgeBox`), and keep 25 % of the frame for the caricature reacting to it.
 - Keys are `img1…img12`. Ask the studio for the list: the button **📋 Copiar crida drawRealImage** copies a ready-made call.
+
+### Deliver an image manifest first (mandatory)
+
+You never see the user's photos; you only write code that reserves keys. Before the first `short.html`, print this table (one row per key you actually draw, max 12) so the user knows **what to drop and in which order** in Pas 0:
+
+| upload order | key | what it must show | shape | credit | appears at | role in frame |
+|---|---|---|---|---|---|---|
+| 1 | `img1` | official portrait of X, neutral background | 3:4 portrait | Wikimedia Commons, CC-BY | 4.2–9.0 s | framed insert, character points at it |
+| 2 | `img2` | newspaper front page with the headline | 16:9 | own screenshot | 12.5 s | screen on the set |
+
+Manifest rules:
+- **Upload order is the key.** The first file dropped becomes `img1`, the second `img2`, up to 12. If the user drops them in another order the photos land in the wrong slots: say so.
+- One row = one photo. If a shot does not exist yet, still list it with the recommended source (official portrait, Wikimedia Commons) and mark it **missing**.
+- Never invent a key you do not draw, and never draw a key that is not in the manifest. No photos needed? Write **No images** and do not call `drawRealImage`.
+- Shape follows the frame, because `fit: 'cover'` crops: 3:4 for portraits, 16:9 for screenshots, square for round crops (`radius` = half the side).
+- ~1200 px per side minimum. The studio re-encodes to WebP at **max 1400 px**, so a photo will not hold up as a full-frame background in 4K, only as an insert or an `alpha` background layer.
+- Give the **literal credit** to paste into Pas 0, not the file name.
+- If the user asks an AI (AI Studio, Gemini…) to find the photos, take **file names and sources as text**; the user downloads the files and drags them in. Never a URL inside the code.
+- The manifest is a contract: if you move a coordinate later, update the row.
 
 ---
 
@@ -851,6 +870,7 @@ Rules: one `whoosh` per scene change, one `boom`/`horn` per punchline, `tick` fo
 - [ ] Every character uses the verbatim rig + exactly 3 traits from `cast.md`; silhouette passes at 15 %.
 - [ ] Voice comes from `voices.json` (`design` copied into VoiceStudio); no re-description, no real-person clone.
 - [ ] Photos only via `drawRealImage(ctx, key, …)` with `credit: true`; placeholder path tested.
+- [ ] Image manifest delivered before the code (key · photo · upload order · credit · frame).
 - [ ] `DURATION` + `data-duration` + `window.__SHORT_DURATION` set; canvas ratio matches the export size.
 - [ ] `renderAt(t)` deterministic, seeded RNG, no `Math.random()`, no external URL.
 - [ ] `sfx.json` with one cue per scene change and per punchline.
