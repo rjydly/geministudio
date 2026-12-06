@@ -11,7 +11,7 @@
   .wrap{width:100%;max-width:920px}
   h1{margin:0 0 6px;font-size:26px;font-weight:700}
   p.sub{margin:0 0 26px;color:var(--muted);font-size:14px}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
   @media(max-width:720px){.grid{grid-template-columns:1fr}}
   a.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;text-decoration:none;color:inherit;transition:border-color .15s,background .15s,transform .15s}
   a.card:hover{border-color:var(--blue);background:var(--panel2);transform:translateY(-2px)}
@@ -24,7 +24,7 @@
 <body>
   <div class="wrap">
     <h1>Gemini Studio</h1>
-    <p class="sub">Dues eines al navegador per generar vídeo amb IA: shorts verticals 9:16 i vídeo llarg 16:9.</p>
+    <p class="sub">Quatre eines al navegador per generar vídeo: shorts verticals 9:16, vídeo llarg 16:9 i sàtira política amb veu local i imatges reals, en versió curta i llarga.</p>
     <div class="grid">
       <a class="card" href="shorts_studio/">
         <h2>Short Studio <span class="badge">9:16</span></h2>
@@ -35,6 +35,16 @@
         <h2>Longform Studio <span class="badge">16:9</span></h2>
         <p>Blocs narratius, reproductor amb barra de progrés i export MP4 en Full HD o 4K.</p>
         <span class="go">Obrir Longform Studio →</span>
+      </a>
+      <a class="card" href="politics_studio/">
+        <h2>Politics Studio <span class="badge">9:16 · Paròdia</span></h2>
+        <p>Caricatures de polítics, imatges reals incrustades i veu local (VoiceStudio / Piper) en un short vertical, sense cap clau d'API.</p>
+        <span class="go">Obrir Politics Studio (shorts) →</span>
+      </a>
+      <a class="card" href="politics-longform/">
+        <h2>Politics Longform <span class="badge">16:9 · Paròdia</span></h2>
+        <p>El mateix repartiment en vídeo llarg de 5–8 min: blocs de ~30 s, imatges reals, veu local i export MP4 Full HD / 4K.</p>
+        <span class="go">Obrir Politics Longform →</span>
       </a>
     </div>
   </div>

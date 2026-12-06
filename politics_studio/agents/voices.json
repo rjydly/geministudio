@@ -1,0 +1,191 @@
+{
+  "_meta": {
+    "version": 1,
+    "purpose": "Voice-only catalogue for politics_studio. One voice per character, defined ONCE here and never re-described per video.",
+    "engines": {
+      "omnivoice": {
+        "app": "VoiceStudio (local, Windows/macOS/Linux, no account, no API key)",
+        "how_to_describe": "Voice Design with comma-separated attributes: gender, age, pitch, style, English accent. Only trained on English + Chinese, so use it for English dialogue only.",
+        "allowed_attributes": {
+          "gender": ["male", "female"],
+          "age": ["child", "teenager", "young adult", "middle-aged", "elderly"],
+          "pitch": ["very low pitch", "low pitch", "moderate pitch", "high pitch", "very high pitch"],
+          "style": ["whisper"],
+          "accent": ["american accent", "british accent", "australian accent", "canadian accent", "indian accent", "chinese accent", "korean accent", "portuguese accent", "russian accent", "japanese accent"]
+        },
+        "license": "Model weights CC-BY-NC. Fine for non-monetised channels; check before monetising."
+      },
+      "voxcpm2": {
+        "app": "VoiceStudio -> Model Catalogue -> VoxCPM2 -> Install (one click)",
+        "how_to_describe": "Free-text description in one sentence, passed to the native (description)text format. 30 languages including Spanish. 48 kHz output.",
+        "license": "Terms unresolved in the VoiceStudio catalogue. Check before monetising."
+      },
+      "piper": {
+        "app": "Browser (piper-tts-web) or CLI piper.exe. Preset voices only, no design.",
+        "how_to_describe": "Pick a voice id, e.g. es_ES-..., en_US-...",
+        "license": "Models MIT/CC-BY per voice."
+      }
+    },
+    "stability_rule": "A designed voice drifts a little between generations. To lock it: export one 10-15 s sample after designing, then use that sample as the reference clip for every later generation (clone your own synthetic sample). Never clone a real person's voice.",
+    "no_cloning_of_real_people": true,
+    "disclosure_required": "Every video with a synthetic voice must carry the on-screen label PARODIA · voz generada por IA / PARODY · AI-generated voice."
+  },
+  "voices": [
+    {
+      "id": "trump",
+      "name": "Donald Trump",
+      "parody_label": "TRUMP (parodia)",
+      "lang": "en-US",
+      "engine": "omnivoice",
+      "design": "male, elderly, low pitch, american accent",
+      "design_alt_voxcpm2": "an older American man in his late seventies, gravelly raspy voice, blustery and boastful delivery, strong New York accent",
+      "sample_text": "Nobody has ever seen anything like this. Believe me. We are gonna make the military great again!",
+      "tone_notes": "Short punchy fragments, superlatives stacked, self-interruption, ends sentences with a tag ('believe me', 'tremendous', 'we'll see'). Loud at the start of a clause, drops at the end."
+    },
+    {
+      "id": "musk",
+      "name": "Elon Musk",
+      "parody_label": "MUSK (parodia)",
+      "lang": "en-US",
+      "engine": "omnivoice",
+      "design": "male, middle-aged, low pitch, american accent",
+      "design_alt_voxcpm2": "an American man in his early fifties, flat slightly nasal voice, uneven hesitant delivery, soft South African residue",
+      "sample_text": "So, uh, we are putting a car in orbit. Obviously. It is going to be extremely cool.",
+      "tone_notes": "Half-finished sentences, long pauses ('uh...'), then a deadpan absurd claim. Never angry; always slightly amused."
+    },
+    {
+      "id": "putin",
+      "name": "Vladimir Putin",
+      "parody_label": "PUTIN (parodia)",
+      "lang": "en-US",
+      "engine": "omnivoice",
+      "design": "male, elderly, low pitch, russian accent",
+      "design_alt_voxcpm2": "an older Russian man in his early seventies, quiet cold voice, very slow deliberate delivery, Russian accent",
+      "sample_text": "We will discuss this later. In a very long room. At a very long table.",
+      "tone_notes": "Almost a whisper, long pauses, never raises the volume. Menace comes from the calm."
+    },
+    {
+      "id": "zelensky",
+      "name": "Volodymyr Zelensky",
+      "parody_label": "ZELENSKY (parodia)",
+      "lang": "en-US",
+      "engine": "omnivoice",
+      "design": "male, middle-aged, high pitch, russian accent",
+      "design_alt_voxcpm2": "a Ukrainian man in his late forties, tired raspy voice, fast urgent delivery, Eastern European accent",
+      "sample_text": "I need ammunition, not a ride. And, honestly, better coffee.",
+      "tone_notes": "Fast, clipped, dry humour under pressure. Fatigue in the voice, not defeat."
+    },
+    {
+      "id": "macron",
+      "name": "Emmanuel Macron",
+      "parody_label": "MACRON (parodia)",
+      "lang": "en-US",
+      "engine": "voxcpm2",
+      "design": "a French man in his late forties, clear tenor voice, French accent, precise and slightly impatient delivery",
+      "design_alt_omnivoice": "male, middle-aged, moderate pitch, british accent (closest available; prefer VoxCPM2 for the French accent)",
+      "sample_text": "We must be serious. This is a strategic question. And also, frankly, a philosophical one.",
+      "tone_notes": "Lecturing tone, 'frankly', 'strategic', long abstract nouns, ends on a sigh."
+    },
+    {
+      "id": "xi",
+      "name": "Xi Jinping",
+      "parody_label": "XI (parodia)",
+      "lang": "en-US",
+      "engine": "omnivoice",
+      "design": "male, elderly, low pitch, chinese accent",
+      "design_alt_voxcpm2": "an older Chinese man in his early seventies, low steady voice, slow measured delivery, Mandarin accent",
+      "sample_text": "Stability is the priority. Everything else is a detail.",
+      "tone_notes": "Very slow, no emotion, bureaucratic repetition. Silence used as an answer."
+    },
+    {
+      "id": "milei",
+      "name": "Javier Milei",
+      "parody_label": "MILEI (parodia)",
+      "lang": "es-AR",
+      "engine": "voxcpm2",
+      "design": "an Argentine man in his mid fifties, high energy rapid-fire voice, nasal tone, Buenos Aires accent, shouty",
+      "sample_text": "No hay plata. Cero. Nada. Y eso es una buena noticia.",
+      "tone_notes": "Machine-gun delivery, numbers repeated three times, sudden shout on the key word."
+    },
+    {
+      "id": "netanyahu",
+      "name": "Benjamin Netanyahu",
+      "parody_label": "NETANYAHU (parodia)",
+      "lang": "en-US",
+      "engine": "voxcpm2",
+      "design": "an Israeli man in his mid seventies, deep calm voice, slow formal delivery, slight accent",
+      "sample_text": "There is a red line. There has always been a red line. It moves.",
+      "tone_notes": "Deep, slow, theatrical pauses, 'ladies and gentlemen', rhetorical questions answered by himself."
+    },
+    {
+      "id": "sanchez",
+      "name": "Pedro Sanchez",
+      "parody_label": "SANCHEZ (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish man in his early fifties, deep resonant voice, Madrid accent, solemn slow delivery",
+      "sample_text": "Vamos a hacerlo con seriedad, con rigor y con el BOE en la mano.",
+      "tone_notes": "Deep slow baritone, long pauses after 'Espana', 'gobierno de Espana' at the end of every intervention. Solemn."
+    },
+    {
+      "id": "feijoo",
+      "name": "Alberto Nunez Feijoo",
+      "parody_label": "FEIJOO (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish man in his mid sixties, warm low voice, Galician accent, calm avuncular delivery",
+      "sample_text": "Yo lo que digo es que hay que tener los pies en el suelo, hombre.",
+      "tone_notes": "Slow, conciliatory, filler 'hombre', 'lo que digo es que', never finishes the sentence."
+    },
+    {
+      "id": "abascal",
+      "name": "Santiago Abascal",
+      "parody_label": "ABASCAL (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish man in his early fifties, sharp dry voice, Basque accent, clipped declamatory delivery",
+      "sample_text": "Senores, esto es el final de una etapa. Y nosotros ya estamos en la siguiente.",
+      "tone_notes": "Rhetorical, clipped, dramatic pauses between every clause. Uplifted chin energy."
+    },
+    {
+      "id": "yolanda",
+      "name": "Yolanda Diaz",
+      "parody_label": "DIAZ (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish woman in her early fifties, bright clear voice, Galician accent, fast earnest delivery",
+      "sample_text": "Es que esto no es tecnico, es de sentido comun. Y a la gente le importa.",
+      "tone_notes": "Fast, warm, 'es que', talks with hands even in audio, empathy first then a punchline."
+    },
+    {
+      "id": "montero",
+      "name": "Maria Jesus Montero",
+      "parody_label": "MONTERO (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish woman in her late fifties, precise dry voice, Andalusian accent, rapid ministerial delivery",
+      "sample_text": "Los datos son los datos, y los datos dicen exactamente lo contrario.",
+      "tone_notes": "Machine-gun figures, everything is 'solvente', 'riguroso'. Never loses the thread."
+    },
+    {
+      "id": "puente",
+      "name": "Oscar Puente",
+      "parody_label": "PUENTE (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish man in his mid fifties, dry sarcastic voice, Castilian accent, fast ironic delivery",
+      "sample_text": "Yo solo digo una cosa. Y lo digo con todo el carino del mundo.",
+      "tone_notes": "Deadpan sarcasm, 'yo solo digo', sets up a trap and then delivers the tweet."
+    },
+    {
+      "id": "alvise",
+      "name": "Alvise Perez",
+      "parody_label": "ALVISE (parodia)",
+      "lang": "es-ES",
+      "engine": "voxcpm2",
+      "design": "a Spanish man in his mid thirties, raspy fast voice, Madrid accent, aggressive broadcast delivery",
+      "sample_text": "Nadie lo va a decir, asi que lo digo yo: esto es un escandalo.",
+      "tone_notes": "Fast, rising, breathless, every sentence is a reveal. Phone-camera energy."
+    }
+  ]
+}
