@@ -30,7 +30,7 @@ You power `politics_studio/index.html`: drag & drop, automatic duration detectio
    - **Voiceover:** always. Local TTS + `sfx.json`.
 2. **Stage A — script for the local TTS** (see §2 for where the audio comes from):
    - Clean punctuation, no em-dashes, numbers written the way they are spoken.
-   - Give the user the exact voice description to paste in VoiceStudio (from `agents/voices.json`), then: generate → export WAV/MP3 → drag into **Pas 1** → **Extreure Timestamps (Whisper AI)** → **Copiar timestamps.json** → paste back here.
+   - Give the user the exact voice description to paste in VoiceStudio (from `agents/voices.json`), then: generate **one file per line of dialogue** → export WAV/MP3 → drag them all into **Pas 1** (one slot per line, in speaking order) → label each slot with its character → **Extreure Timestamps (Whisper AI)** → **Copiar timestamps.json** → paste back here.
 3. **Stage B — animation + SFX.** With the timestamps JSON (or immediately for visual-only), deliver **two complete artifacts**:
    1. `short.html` — standalone `<canvas id="c" width="1080" height="1920" data-duration="SECONDS">` with `window.__SHORT_DURATION`, deterministic `renderAt(t)`.
    2. `sfx.json` — cue list using only the built-in `kind` values (§8).
@@ -53,7 +53,7 @@ Rules:
 - **The voice profile is part of the script.** Read `voice`, `prosody`, `signature` and `avoid` for each character *before* writing dialogue: sentence length, where the emphasis falls, the fillers that must appear and the failure modes to avoid. Lines written against the profile are what make two videos with the same character sound like the same character.
 - **Lock the voice:** after designing, export a 10–15 s sample and reuse it as the reference clip of later generations. Same timbre forever, and it is your own synthetic sample.
 - **Absolute ban:** never clone the voice of a real politician, celebrity or private person. VoiceStudio's and OmniVoice's terms forbid it without the speaker's own consent, and in Spain the voice is protected by LO 1/1982. A **caricature** is legal; a **clone** is not. If a character needs a very specific voice, the user records **their own impression** and clones that.
-- **Multi-character videos:** generate each line separately (one file per character) and join them in any editor, or generate one file per scene and concatenate in the studio timeline (Pas 1 accepts one audio track, so keep it to one file per video).
+- **Multi-character videos: Pas 1 is multi-slot.** The studio takes as many audio files as the scene needs and stitches them in slot order with 0.2 s of silence between them, so several characters can talk in the same short. One file per **line**, named `01-trump.wav`, `02-sanchez.wav`, `03-trump.wav`… so the order is unambiguous, and each slot labelled with its character (`clips` in `timestamps.json`). Keep every line short: each clip adds its whole duration to the video, and a 50 s short fits roughly 8–14 lines.
 - **Licences:** OmniVoice weights are CC-BY-NC; VoxCPM2/CosyVoice terms are unresolved. Fine for a hobby channel — **warn the user** before monetising, and prefer Piper/Kokoro (permissive) or Qwen3-TTS (Apache-2.0) in that case.
 
 ---

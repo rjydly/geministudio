@@ -21,6 +21,14 @@
   .dropzone{border:2px dashed #2d3b52;border-radius:10px;padding:12px;text-align:center;background:rgba(14,19,27,.65);transition:border-color .15s,background .15s;cursor:pointer}
   .dropzone:hover,.dropzone.dragover{border-color:#58a6ff;background:rgba(47,129,247,.12)}
   .dropzone small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+  /* Caselles d'àudio: una per personatge / rèplica */
+  .audio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}
+  .audio-slot{background:var(--panel2);border:1.5px dashed #2d3b52;border-radius:10px;padding:8px;cursor:pointer;transition:border-color .15s,background .15s;position:relative}
+  .audio-slot.filled{border-style:solid;border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.06)}
+  .audio-slot.dragover{border-color:#58a6ff;background:rgba(47,129,247,.12)}
+  .audio-slot-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-weight:700;margin-bottom:4px}
+  .audio-slot-meta{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .audio-slot select{font-size:11.5px;padding:3px 5px;margin-top:6px;width:100%}
   .drop-wrap{position:relative;border-radius:10px}
   .drop-wrap.dragover textarea{border-color:#58a6ff;background:#101c2d}
   .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -143,7 +151,7 @@
 
     <!-- PAS 1: VEU + TIMESTAMPS WHISPER -->
     <div class="card">
-      <h2><span class="badge">PAS 1</span> Veu en off + Timestamps</h2>
+      <h2><span class="badge">PAS 1</span> Veus en off (una casella per personatge) + Timestamps</h2>
       <div class="voicebox">
         <div class="row" style="margin-top:0">
           <div style="flex:1;min-width:180px">
@@ -171,15 +179,18 @@
       </div>
       <div class="grid2">
         <div>
-          <input type="file" id="voiceInput" accept="audio/*" style="display:none" />
+          <input type="file" id="voiceInput" accept="audio/*" multiple style="display:none" />
           <div class="dropzone" id="voiceDrop">
-            <strong style="font-size:13px">Arrossega aquí l'àudio (.wav / .mp3)</strong>
-            <small>o fes clic per triar-lo des de l'ordinador</small>
-            <div style="margin-top:6px"><span id="voiceInfo" class="pill-warn">Cap àudio carregat (opcional)</span></div>
+            <strong style="font-size:13px">Arrossega aquí els àudios (.wav / .mp3)</strong>
+            <small>Un fitxer per personatge o per rèplica: es reprodueixen en ordre, casella 1 → 2 → 3…</small>
+            <div style="margin-top:6px"><span id="voiceInfo" class="pill-warn">0 àudios carregats (opcional)</span></div>
           </div>
+          <div class="audio-grid" id="audioGrid"></div>
           <div class="row" style="margin-top:6px">
-            <button class="btn" id="clearVoiceBtn" style="display:none">Treure veu</button>
+            <button class="btn" id="addVoiceSlotBtn">+ Afegir casella</button>
+            <button class="btn" id="clearVoiceBtn" style="display:none">Treure tots</button>
           </div>
+          <span class="hint">Cada casella porta el seu personatge. Entre caselles el studio deixa 0,2 s de silenci, així que poden parlar Trump i Sánchez al mateix vídeo.</span>
         </div>
         <div>
           <label for="whisperLang">Idioma de la veu (per a Whisper)</label>
@@ -995,8 +1006,10 @@ function syncStageAspect() {
 }
 if (sizeEl) { sizeEl.addEventListener('change', syncStageAspect); syncStageAspect(); }
 
-let voiceFile = null;
-let voiceDecoded48k = null;
+// Una casella d'àudio per personatge / rèplica: s'encaixen en ordre amb 0,2 s de silenci.
+let voiceClips = [];
+let voiceTrack48k = null;
+const VOICE_GAP = 0.2;
 let liveAudioCtx = null;
 let liveAudioSrc = null;
 let dragDepth = 0;
@@ -1103,23 +1116,156 @@ async function decodeToMonoRate(file, targetRate) {
   }
 }
 
-async function loadVoiceFile(f) {
+async function decodeClip(file) {
+  const pcm48k = await decodeToMonoRate(file, 48000);
+  return {
+    file,
+    name: file.name,
+    cast: el('castSel') ? el('castSel').value : '',
+    dur: +(pcm48k.length / 48000).toFixed(2),
+    pcm48k,
+    pcm: {}
+  };
+}
+
+function loadedClips() { return voiceClips.filter(Boolean); }
+
+async function buildVoiceTrack(rate = 48000) {
+  const clips = loadedClips();
+  if (!clips.length) return null;
+  const parts = [];
+  for (const c of clips) {
+    let pcm = c.pcm[rate];
+    if (!pcm) pcm = c.pcm[rate] = (rate === 48000) ? c.pcm48k : await decodeToMonoRate(c.file, rate);
+    parts.push(pcm);
+  }
+  const gap = Math.round(VOICE_GAP * rate);
+  let total = gap * (parts.length - 1);
+  for (const p of parts) total += p.length;
+  const out = new Float32Array(total);
+  let o = 0;
+  for (let i = 0; i < parts.length; i++) {
+    out.set(parts[i], o);
+    o += parts[i].length + (i < parts.length - 1 ? gap : 0);
+  }
+  return out;
+}
+
+function voiceStarts(rate = 48000) {
+  const gap = Math.round(VOICE_GAP * rate);
+  let t = 0;
+  return loadedClips().map(c => {
+    const item = { cast: c.cast || '', file: c.name, start: +(t / rate).toFixed(2), dur: c.dur };
+    t += Math.round(c.dur * rate) + gap;
+    return item;
+  });
+}
+
+function voiceTotalSec() {
+  const clips = loadedClips();
+  if (!clips.length) return 0;
+  return +(clips.reduce((a, c) => a + c.dur, 0) + VOICE_GAP * (clips.length - 1)).toFixed(2);
+}
+
+async function refreshVoiceTrack() {
+  voiceTrack48k = await buildVoiceTrack(48000);
+  renderAudioGrid();
+  const total = voiceTotalSec();
+  if (!detectDurationFromHtml(codeEl.value) && parseFloat(durEl.value) < total) {
+    durEl.value = (Math.ceil((total + 0.4) * 10) / 10).toFixed(1);
+    lsSet('ss_dur', durEl.value);
+  }
+}
+
+function renderAudioGrid() {
+  const grid = el('audioGrid');
+  if (!grid) return;
+  if (!voiceClips.length) voiceClips.push(null);
+  grid.innerHTML = '';
+  voiceClips.forEach((c, idx) => {
+    const card = document.createElement('div');
+    card.className = 'audio-slot' + (c ? ' filled' : '');
+    const opts = CAST_VOICES.map(v => `<option value="${v.id}"${c && c.cast === v.id ? ' selected' : ''}>${v.name}</option>`).join('');
+    card.innerHTML = '<div class="audio-slot-head"><span>' + (idx + 1) + '. ' + (c ? 'Veu' : 'Casella buida') + '</span>' +
+      (c ? '<button class="btn" data-act="clear-clip" title="Treure aquest àudio" style="padding:2px 7px;font-size:11px">✕</button>' : '') +
+      '</div>' +
+      '<div class="audio-slot-meta">' + (c ? `${c.name} · <b>${c.dur} s</b>` : 'Clica o arrossega .wav / .mp3') + '</div>' +
+      '<select data-act="cast" title="Qui parla en aquest àudio">' + opts + '</select>';
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*';
+    input.style.display = 'none';
+    input.onchange = e => { const f = e.target.files && e.target.files[0]; if (f) assignVoiceToSlot(idx, f); };
+    card.appendChild(input);
+
+    card.onclick = e => {
+      if (e.target.dataset && e.target.dataset.act === 'clear-clip') {
+        e.stopPropagation();
+        voiceClips[idx] = null;
+        if (!voiceClips.some(Boolean)) voiceClips = [null];
+        refreshVoiceTrack();
+        return;
+      }
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return;
+      input.click();
+    };
+
+    const sel = card.querySelector('select');
+    sel.onchange = e => {
+      e.stopPropagation();
+      if (voiceClips[idx]) voiceClips[idx].cast = sel.value;
+    };
+
+    ['dragenter', 'dragover'].forEach(ev => card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); card.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach(ev => card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); card.classList.remove('dragover'); }));
+    card.addEventListener('drop', e => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) assignVoiceToSlot(idx, f);
+    });
+
+    grid.appendChild(card);
+  });
+
+  const n = loadedClips().length;
+  el('voiceInfo').textContent = n ? `${n} àudio${n > 1 ? 's' : ''} · ${voiceTotalSec()} s en total` : '0 àudios carregats (opcional)';
+  el('voiceInfo').className = n ? 'pill-ok' : 'pill-warn';
+  el('whisperBtn').disabled = n === 0;
+  el('clearVoiceBtn').style.display = n ? 'inline-block' : 'none';
+}
+
+async function assignVoiceToSlot(idx, file) {
+  if (!file) return;
   showErr('');
   try {
-    voiceFile = f;
-    voiceDecoded48k = await decodeToMonoRate(f, 48000);
-    const sec = (voiceDecoded48k.length / 48000).toFixed(2);
-    el('voiceInfo').textContent = `${f.name} (${sec} s)`;
-    el('voiceInfo').className = 'pill-ok';
-    el('whisperBtn').disabled = false;
-    el('clearVoiceBtn').style.display = 'inline-block';
-    if (!detectDurationFromHtml(codeEl.value) && parseFloat(durEl.value) < parseFloat(sec)) {
-      durEl.value = (Math.ceil((parseFloat(sec) + 0.4) * 10) / 10).toFixed(1);
-      lsSet('ss_dur', durEl.value);
-    }
+    const clip = await decodeClip(file);
+    const prev = voiceClips[idx];
+    // La casella buida ja porta el desplegable: si hi ha una tria feta, mana sobre el personatge global.
+    const domSel = document.querySelector('#audioGrid .audio-slot:nth-child(' + (idx + 1) + ') select');
+    if (domSel && domSel.value) clip.cast = domSel.value;
+    else if (prev && prev.cast) clip.cast = prev.cast;
+    while (voiceClips.length <= idx) voiceClips.push(null);
+    voiceClips[idx] = clip;
+    await refreshVoiceTrack();
   } catch (err) {
     showErr('Error llegint àudio: ' + err.message);
   }
+}
+
+async function addVoiceClips(files) {
+  const list = Array.from(files || []).filter(f => (f.type && f.type.startsWith('audio/')) || /\.(wav|mp3|m4a|ogg|aac|flac|webm)$/i.test(f.name || ''));
+  if (!list.length) return showErr("Cap arxiu d'àudio reconegut (usa .wav o .mp3).");
+  showErr('');
+  for (const f of list) {
+    try {
+      const clip = await decodeClip(f);
+      const empty = voiceClips.findIndex(x => !x);
+      if (empty >= 0) voiceClips[empty] = clip; else voiceClips.push(clip);
+    } catch (err) {
+      showErr('Error llegint ' + f.name + ': ' + err.message);
+    }
+  }
+  await refreshVoiceTrack();
 }
 
 async function routeDroppedFile(f) {
@@ -1127,7 +1273,7 @@ async function routeDroppedFile(f) {
   const n = (f.name || '').toLowerCase();
   if (n.endsWith('.html') || n.endsWith('.htm')) return loadHtmlFile(f);
   if (n.endsWith('.json')) return loadSfxFile(f);
-  if (f.type.startsWith('audio/') || /\.(wav|mp3|m4a|ogg|aac|flac|webm)$/.test(n)) return loadVoiceFile(f);
+  if (f.type.startsWith('audio/') || /\.(wav|mp3|m4a|ogg|aac|flac|webm)$/.test(n)) return addVoiceClips([f]);
   showErr(`Format no reconegut (${f.name}). Arrossega .html, .json o àudio (.wav/.mp3).`);
 }
 
@@ -1147,7 +1293,7 @@ function wireDropZone(zoneEl, handler) {
   });
 }
 
-wireDropZone(el('voiceDrop'), f => loadVoiceFile(f));
+wireDropZone(el('voiceDrop'), f => addVoiceClips([f]));
 wireDropZone(el('htmlDrop'), f => routeDroppedFile(f));
 wireDropZone(el('sfxDrop'), f => routeDroppedFile(f));
 
@@ -1170,18 +1316,21 @@ window.addEventListener('drop', async e => {
 });
 
 el('voiceDrop').onclick = () => el('voiceInput').click();
-el('voiceInput').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadVoiceFile(f); };
+el('voiceInput').onchange = e => {
+  const files = e.target.files ? Array.from(e.target.files) : [];
+  if (files.length) addVoiceClips(files);
+  e.target.value = '';
+};
+el('addVoiceSlotBtn').onclick = () => { voiceClips.push(null); renderAudioGrid(); };
+renderAudioGrid();
 el('pickHtmlBtn').onclick = () => el('htmlInput').click();
 el('htmlInput').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadHtmlFile(f); };
 el('pickSfxBtn').onclick = () => el('sfxInput').click();
 el('sfxInput').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadSfxFile(f); };
 
 el('clearVoiceBtn').onclick = () => {
-  voiceFile = null; voiceDecoded48k = null;
-  el('voiceInfo').textContent = 'Cap àudio carregat (opcional)';
-  el('voiceInfo').className = 'pill-warn';
-  el('whisperBtn').disabled = true;
-  el('clearVoiceBtn').style.display = 'none';
+  voiceClips = [null];
+  refreshVoiceTrack();
 };
 
 el('resetWorkBtn').onclick = () => {
@@ -1307,7 +1456,7 @@ async function updateCacheStatus() {
 updateCacheStatus();
 
 el('whisperBtn').onclick = async () => {
-  if (!voiceFile) return;
+  if (!loadedClips().length) return;
   showErr('');
   el('whisperBtn').disabled = true;
   el('wProg').style.display = 'block';
@@ -1323,7 +1472,8 @@ el('whisperBtn').onclick = async () => {
       env.backends.onnx.wasm.numThreads = 1;
     }
 
-    const audio16k = await decodeToMonoRate(voiceFile, 16000);
+    const audio16k = await buildVoiceTrack(16000);
+    if (!audio16k) throw new Error("Cap àudio carregat.");
     const audioDur = +(audio16k.length / 16000).toFixed(2);
     const pieces = splitAudioAtPauses(audio16k, 16000, 13, 22);
     if (pieces.length === 0) throw new Error('No s\'ha detectat veu en aquest àudio.');
@@ -1383,7 +1533,7 @@ el('whisperBtn').onclick = async () => {
       }
     }
 
-    const out = { language: lang, duration: audioDur, text: textParts.join(' ').trim(), words: allWords };
+    const out = { language: lang, duration: audioDur, clips: voiceStarts(48000), text: textParts.join(' ').trim(), words: allWords };
     const jsonStr = JSON.stringify(out);
     tsOut.value = jsonStr;
     tsOut.style.display = 'block';
@@ -1568,7 +1718,7 @@ function synthSfx(kind, dur, sr = 48000) {
   return out;
 }
 
-function buildAudioMix(durationSec, SR = 48000, voiceArr = voiceDecoded48k) {
+function buildAudioMix(durationSec, SR = 48000, voiceArr = voiceTrack48k) {
   const totalSamples = Math.max(1, Math.round(durationSec * SR));
   let cfg = { events: [] };
   const sfxText = sfxEl.value.trim();
@@ -2023,7 +2173,7 @@ el('exportBtn').onclick = async () => {
     const targetSr = await pickAudioSampleRate();
     let mixedAudio = null;
     try {
-      const vArr = (voiceFile && targetSr && targetSr !== 48000) ? await decodeToMonoRate(voiceFile, targetSr) : voiceDecoded48k;
+      const vArr = (targetSr && targetSr !== 48000) ? await buildVoiceTrack(targetSr) : voiceTrack48k;
       mixedAudio = buildAudioMix(duration, targetSr || 48000, vArr);
     } catch (e) { throw e; }
     const useAudio = !!(mixedAudio && targetSr);
