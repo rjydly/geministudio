@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
-          cp -r shorts_studio longform-studio _site/
+          cp -r shorts_studio longform-studio politics_studio politics-longform _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
