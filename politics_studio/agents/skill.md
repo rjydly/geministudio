@@ -107,7 +107,7 @@ The table above is for reading; what gets pasted into the studio is **JSON**. De
 }
 ```
 
-In **Pas 0 → Aplicar fitxa** every entry becomes a box of `w`×`h` (its real aspect in the frame) labelled with the title: the user drops the photo in, drags it to frame it and zooms. The studio stores `fx`, `fy` and `zoom`, and the bridge applies them inside `drawRealImage`: **`x`/`y` never change**, only the crop.
+In **Pas 0 → Aplicar fitxa** every entry becomes a box of `w`×`h` (its real aspect in the frame) labelled with the title: the user drops the photo in, drags it to frame it and zooms. The studio stores `fx`, `fy` and `zoom`, and the bridge applies them inside `drawRealImage`: **`x`/`y` never change**, only the crop. If the code draws a key at a size other than the manifest's, the studio shows a yellow warning in PAS 0: keep `w`/`h` identical in both places.
 
 | field | required | what it is |
 |---|---|---|

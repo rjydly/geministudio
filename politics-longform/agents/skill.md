@@ -151,7 +151,7 @@ La taula de dalt és per llegir; el que s'enganxa a l'estudi és **JSON**. Entre
 }
 ```
 
-A **PAS 0 → Aplicar fitxa**, cada entrada es converteix en una caixa de `w`×`h` (l'aspecte real que tindrà dins del bloc) amb el títol a sobre: l'usuari hi posa la foto, l'arrossega per enquadrar-la i fa zoom. L'estudi desa `fx`, `fy` i `zoom`, i el pont ho aplica tot sol dins de `drawRealImage`: **les coordenades `x`/`y` no canvien mai**, només el retall.
+A **PAS 0 → Aplicar fitxa**, cada entrada es converteix en una caixa de `w`×`h` (l'aspecte real que tindrà dins del bloc) amb el títol a sobre: l'usuari hi posa la foto, l'arrossega per enquadrar-la i fa zoom. L'estudi desa `fx`, `fy` i `zoom`, i el pont ho aplica tot sol dins de `drawRealImage`: **les coordenades `x`/`y` no canvien mai**, només el retall. Si el codi dibuixa una clau a una mida diferent de la fitxa, l'estudi et treu un avís groc a PAS 0: mantén `w`/`h` iguals als dos llocs.
 
 | camp | obligatori | què és |
 |---|---|---|

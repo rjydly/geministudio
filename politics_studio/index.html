@@ -85,6 +85,9 @@
   .slot-x{border:0;background:transparent;color:#f85149;font-size:13px;cursor:pointer;padding:0 2px;line-height:1}
   .slot .range{width:100%;margin:0}
   .slot-meta{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#79c0ff}
+  .warnbox{margin-top:10px;border:1px solid rgba(255,201,74,.5);background:rgba(255,201,74,.10);color:#ffd479;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5}
+  .warnbox strong{display:block;margin-bottom:4px;color:#ffc94a}
+  .warnbox .btn{margin-top:6px}
   .hint{font-size:11.5px;color:var(--muted);line-height:1.5}
   .voicebox{background:rgba(47,129,247,.06);border:1px solid rgba(47,129,247,.28);border-radius:10px;padding:10px;margin:0 0 12px}
   .voicebox input{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
@@ -131,8 +134,10 @@
           <button class="btn" id="applyManifestBtn">✅ Aplicar fitxa</button>
           <button class="btn" id="tplManifestBtn">📋 Plantilla</button>
           <span class="hint" style="margin:0">Cada fila crea una caixa de la mida exacta que tindrà al vídeo: hi arrossega la foto i l'enquadres.</span>
+          <span id="imgSaved" class="slot-meta" style="margin-left:auto"></span>
         </div>
       </div>
+      <div id="imgWarn" class="warnbox" style="display:none"></div>
       <div id="imgList" class="thumbs"></div>
     </div>
 
@@ -342,6 +347,7 @@ const IMAGES_HELPER = `
   var IMGS = __IMAGES_JSON__;
   window.__IMAGES = IMGS;
   var loaded = {};
+  var warned = {};
   var pend = [];
   Object.keys(IMGS).forEach(function (k) {
     var rec = IMGS[k] || {};
@@ -377,6 +383,15 @@ const IMAGES_HELPER = `
         c.restore();
       }
       return false;
+    }
+    var meta = IMGS[key] || {};
+    if (meta.w && meta.h && (Math.abs(meta.w - w) > 2 || Math.abs(meta.h - h) > 2)) {
+      var wid = key + '@' + Math.round(w) + 'x' + Math.round(h);
+      if (!warned[wid]) {
+        warned[wid] = 1;
+        try { console.warn('[fitxa] ' + key + ': el codi el dibuixa a ' + Math.round(w) + '×' + Math.round(h) + ' i la fitxa diu ' + meta.w + '×' + meta.h); } catch (_) {}
+        try { if (window.parent && window.parent !== window) window.parent.postMessage({ __imgSizeWarn: 1, key: key, drawn: [w, h], declared: [meta.w, meta.h] }, '*'); } catch (_) {}
+      }
     }
     var iw = im.naturalWidth, ih = im.naturalHeight;
     var fit = opts.fit || 'cover';
@@ -428,7 +443,7 @@ function buildImagesScript() {
   const data = {};
   Object.keys(IMG_STORE).forEach(k => {
     const r = IMG_STORE[k];
-    data[k] = { src: r.src, credit: r.credit || '', focus: { fx: r.fx == null ? 0.5 : r.fx, fy: r.fy == null ? 0.5 : r.fy, zoom: r.zoom || 1 } };
+    data[k] = { src: r.src, credit: r.credit || '', w: r.w || 0, h: r.h || 0, focus: { fx: r.fx == null ? 0.5 : r.fx, fy: r.fy == null ? 0.5 : r.fy, zoom: r.zoom || 1 } };
   });
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return '<scr' + 'ipt>' + IMAGES_HELPER.replace('__IMAGES_JSON__', json) + '</scr' + 'ipt>';
@@ -507,7 +522,7 @@ function slotCard(k) {
   x.className = 'slot-x';
   x.title = 'Treure aquesta caixa';
   x.textContent = '✕';
-  x.onclick = () => { delete IMG_STORE[k]; renderImgList(); };
+  x.onclick = () => { delete IMG_STORE[k]; renderImgList(); saveImgs(); };
   head.appendChild(kk); head.appendChild(meta); head.appendChild(x);
   card.appendChild(head);
 
@@ -588,7 +603,7 @@ function slotCard(k) {
     rec.fy = Math.max(0, Math.min(1, drag.fy - (p.y - drag.y) / geom.dh));
     redraw();
   });
-  const stopDrag = () => { drag = null; };
+  const stopDrag = () => { if (drag) { drag = null; saveImgs(); } };
   cv.addEventListener('pointerup', stopDrag);
   cv.addEventListener('pointercancel', stopDrag);
   cv.addEventListener('wheel', e => {
@@ -605,6 +620,7 @@ function slotCard(k) {
     rec.zoom = Math.max(1, Math.min(3, Math.round(v * 100) / 100));
     zoom.value = String(rec.zoom);
     redraw();
+    saveImgs();
   }
   zoom.oninput = () => setZoom(Number(zoom.value));
   card.appendChild(zoom);
@@ -612,7 +628,7 @@ function slotCard(k) {
   const inp = document.createElement('input');
   inp.placeholder = 'crèdit / font';
   inp.value = rec.credit || '';
-  inp.oninput = () => { rec.credit = inp.value; };
+  inp.oninput = () => { rec.credit = inp.value; saveImgs(); };
   card.appendChild(inp);
 
   const row = document.createElement('div');
@@ -633,7 +649,7 @@ function slotCard(k) {
     const clr = document.createElement('button');
     clr.className = 'btn tiny';
     clr.textContent = '🗑 Buidar';
-    clr.onclick = () => { rec.src = ''; rec.fx = 0.5; rec.fy = 0.5; rec.zoom = 1; renderImgList(); };
+    clr.onclick = () => { rec.src = ''; rec.fx = 0.5; rec.fy = 0.5; rec.zoom = 1; renderImgList(); saveImgs(); };
     row.appendChild(clr);
   }
   card.appendChild(row);
@@ -703,6 +719,7 @@ function applyManifest(list) {
   Object.assign(IMG_STORE, next);
   imgSeq = Object.keys(IMG_STORE).reduce((m, k) => Math.max(m, parseInt(k.replace(/\D/g, ''), 10) || 0), 0);
   renderImgList();
+  saveImgs();
 }
 
 const MANIFEST_TPL = {
@@ -736,13 +753,14 @@ async function addImageFiles(files, onlyKey) {
     } catch (_) { showErr('No s\'ha pogut llegir la imatge: ' + f.name); }
   }
   renderImgList();
+  saveImgs();
 }
 
 if (el('imgDrop')) {
   el('pickImgBtn').onclick = () => el('imgInput').click();
   el('imgDrop').onclick = () => el('imgInput').click();
   el('imgInput').onchange = e => { addImageFiles(e.target.files); e.target.value = ''; };
-  el('clearImgBtn').onclick = () => { Object.keys(IMG_STORE).forEach(k => delete IMG_STORE[k]); renderImgList(); };
+  el('clearImgBtn').onclick = () => { Object.keys(IMG_STORE).forEach(k => delete IMG_STORE[k]); renderImgList(); saveImgs(); };
   el('copyImgSnippetBtn').onclick = async () => {
     const keys = Object.keys(IMG_STORE);
     const k0 = keys[0] || 'img1';
@@ -771,6 +789,105 @@ if (el('applyManifestBtn')) {
     try { el('manifestIn').focus(); el('manifestIn').select(); } catch (_) {}
   };
 }
+
+// =================== PERSISTÈNCIA (IndexedDB) + AVISOS DE MIDA ===================
+const IMG_DB = 'imgstore' + location.pathname.replace(/[^a-z0-9]+/gi, '-');
+const IMG_WARNS = {};
+let imgDbP = null;
+let imgSaveTimer = null;
+let imgSavedTimer = null;
+
+function openImgDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('sense IndexedDB'));
+    const rq = indexedDB.open(IMG_DB, 1);
+    rq.onupgradeneeded = () => { rq.result.createObjectStore('kv'); };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+function dbReady() { return imgDbP || (imgDbP = openImgDb()); }
+
+function flashSaved(ok) {
+  const b = el('imgSaved');
+  if (!b) return;
+  b.textContent = ok ? '✓ desat' : '⚠️ no desat';
+  clearTimeout(imgSavedTimer);
+  imgSavedTimer = setTimeout(() => { b.textContent = ''; }, 1600);
+}
+
+function saveImgs() {
+  clearTimeout(imgSaveTimer);
+  imgSaveTimer = setTimeout(async () => {
+    try {
+      const db = await dbReady();
+      const items = {};
+      Object.keys(IMG_STORE).forEach(k => {
+        const r = IMG_STORE[k];
+        items[k] = { src: r.src || '', credit: r.credit || '', title: r.title || '', note: r.note || '', w: r.w || 600, h: r.h || 600, fit: r.fit || 'cover', fx: r.fx, fy: r.fy, zoom: r.zoom || 1 };
+      });
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ seq: imgSeq, items, text: el('manifestIn') ? el('manifestIn').value : '' }, 'store');
+      tx.oncomplete = () => flashSaved(true);
+      tx.onerror = () => flashSaved(false);
+    } catch (_) { flashSaved(false); }
+  }, 400);
+}
+
+async function loadImgs() {
+  try {
+    const db = await dbReady();
+    const val = await new Promise((res, rej) => {
+      const rq = db.transaction('kv', 'readonly').objectStore('kv').get('store');
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+    if (!val || !val.items) return;
+    Object.keys(IMG_STORE).forEach(k => delete IMG_STORE[k]);
+    Object.assign(IMG_STORE, val.items);
+    imgSeq = val.seq || Object.keys(IMG_STORE).length;
+    if (val.text && el('manifestIn')) el('manifestIn').value = val.text;
+    renderImgList();
+  } catch (_) {}
+}
+
+function addImgWarn(key, drawn, declared) {
+  const id = key + '@' + drawn.join('x');
+  if (IMG_WARNS[id]) return;
+  IMG_WARNS[id] = { key, drawn, declared };
+  renderImgWarns();
+}
+
+function renderImgWarns() {
+  const box = el('imgWarn');
+  if (!box) return;
+  const list = Object.keys(IMG_WARNS).map(k => IMG_WARNS[k]);
+  box.innerHTML = '';
+  if (!list.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const b = document.createElement('strong');
+  b.textContent = '⚠️ El codi dibuixa alguna imatge a una mida diferent de la fitxa:';
+  box.appendChild(b);
+  list.forEach(w => {
+    const d = document.createElement('div');
+    d.textContent = w.key + ' → codi ' + w.drawn[0] + '×' + w.drawn[1] + ' · fitxa ' + w.declared[0] + '×' + w.declared[1];
+    box.appendChild(d);
+  });
+  const clr = document.createElement('button');
+  clr.className = 'btn tiny';
+  clr.textContent = 'Neteja avisos';
+  clr.onclick = () => { Object.keys(IMG_WARNS).forEach(k => delete IMG_WARNS[k]); renderImgWarns(); };
+  box.appendChild(clr);
+}
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.__imgSizeWarn !== 1) return;
+  addImgWarn(String(d.key || '?'), [Math.round(d.drawn[0]), Math.round(d.drawn[1])], [Math.round(d.declared[0]), Math.round(d.declared[1])]);
+});
+
+loadImgs();
 
 // =================== VEUS: CATÀLEG DELS PERSONATGES ===================
 const CAST_VOICES = [
